@@ -90,7 +90,7 @@ export function karaoke({ sf, params, paint, demo }) {
   };
 
   // ---------- the scene follows the song ----------
-  const position = () => track ? Math.min(track.duration, track.position + (track.playing ? performance.now() - track.at : 0)) : 0;
+  const position = () => track ? track.position + (track.playing ? performance.now() - track.at : 0) : 0;
   // where the words go: the free part of the screen next to (desktop) or above (phone) the column
   const lyricBox = () => {
     const r = side.getBoundingClientRect(), W = innerWidth, H = innerHeight;
@@ -125,20 +125,20 @@ export function karaoke({ sf, params, paint, demo }) {
   const tick = () => {
     const bar = $(".player-progress span"); if (!bar || !track) return;
     const p = position();
-    bar.style.width = `${(p / track.duration) * 100}%`;
+    bar.style.width = `${Math.min(100, (p / track.duration) * 100)}%`;
     const [a, b] = document.querySelectorAll(".player-times span");
     a.textContent = fmt(p); b.textContent = `-${fmt(track.duration - p)}`;
   };
   setInterval(tick, 250);
 
-  const buildPlayer = () => {
-    const backdrop = document.createElement("div");
-    backdrop.className = "np-backdrop";
-    backdrop.addEventListener("click", collapse);
+  // big screens: the full player is always open, docked on top of the KARAOKE panel.
+  // small screens: the mini card, which morphs into the player when tapped.
+  const dockMQ = matchMedia("(min-width: 900px) and (min-height: 800px)");
+  const buildPlayer = (docked = false) => {
     const player = document.createElement("div");
-    player.className = "player";
+    player.className = docked ? "player docked" : "player";
     player.innerHTML = `
-      <button class="player-close" aria-label="Collapse">${chevronIcon}</button>
+      ${docked ? "" : `<button class="player-close" aria-label="Collapse">${chevronIcon}</button>`}
       <div class="player-art"></div>
       <div class="player-meta"><h3 class="player-title"></h3><p class="player-artist"></p></div>
       <div class="player-progress" role="slider" aria-label="Seek"><span></span></div>
@@ -148,7 +148,7 @@ export function karaoke({ sf, params, paint, demo }) {
         <button class="player-play" aria-label="Pause"></button>
         <button class="player-next" aria-label="Next">${nextIcon}</button>
       </div>`;
-    player.querySelector(".player-close").addEventListener("click", collapse);
+    player.querySelector(".player-close")?.addEventListener("click", collapse);
     player.querySelector(".player-prev").addEventListener("click", () => act("prev"));
     player.querySelector(".player-next").addEventListener("click", () => act("next"));
     player.querySelector(".player-play").addEventListener("click", () => act("toggle"));
@@ -157,11 +157,28 @@ export function karaoke({ sf, params, paint, demo }) {
       const r = e.currentTarget.getBoundingClientRect(), ms = ((e.clientX - r.left) / r.width) * track.duration;
       track = { ...track, position: ms, at: performance.now() }; tick(); act("seek", ms);
     });
-    np.append(backdrop, player);
+    if (docked) side.prepend(player);
+    else {
+      const backdrop = document.createElement("div");
+      backdrop.className = "np-backdrop";
+      backdrop.addEventListener("click", collapse);
+      np.append(backdrop, player);
+    }
     render();
   };
+  const layout = () => {
+    if (!started) return;
+    const docked = side.querySelector(".player.docked");
+    if (dockMQ.matches) {
+      if (expanded) { expanded = false; $(".np .player")?.remove(); $(".np-backdrop")?.remove(); mini.style.visibility = "visible"; }
+      mini.hidden = true;
+      if (!docked) buildPlayer(true);
+    } else { docked?.remove(); mini.hidden = false; }
+    side.classList.toggle("docked", dockMQ.matches);
+  };
+  dockMQ.addEventListener("change", layout);
   const expand = () => {
-    if (expanded || !track) return;
+    if (expanded || !track || dockMQ.matches) return;
     expanded = true;
     animateView(() => { buildPlayer(); mini.style.visibility = "hidden"; }, opts)
       .add(mini, ".player").add(miniArt, ".player-art")
@@ -172,7 +189,7 @@ export function karaoke({ sf, params, paint, demo }) {
   const collapse = () => {
     if (!expanded) return;
     expanded = false;
-    animateView(() => { $(".player")?.remove(); $(".np-backdrop")?.remove(); mini.style.visibility = "visible"; }, opts)
+    animateView(() => { $(".np .player")?.remove(); $(".np-backdrop")?.remove(); mini.style.visibility = "visible"; }, opts)
       .add(".player", mini).add(".player-art", miniArt)
       .add(".player-title", ".mini-title").add(".player-artist", ".mini-artist")
       .add(".mini-play").enter({ opacity: [0, 1] }).exit({ opacity: 0 })
@@ -192,7 +209,7 @@ export function karaoke({ sf, params, paint, demo }) {
     else ctl[what](arg);
   };
   const choose = (i) => {
-    if (!started) { started = true; side.classList.add("playing"); mini.hidden = false; slide(0.6); drawTitle(); }
+    if (!started) { started = true; side.classList.add("playing"); slide(0.6); drawTitle(); layout(); }
     if (i === current && track) return act("toggle");
     ctl.playAt(i);
   };

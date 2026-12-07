@@ -30,6 +30,7 @@ export function guest({ tracks, onState, onStatus }) {
       c.addListener("ready", () => res(c));
       c.addListener("playback_update", (e) => {
         const d = e.data || {}, last = pos;
+        if (!window.__spLogged || window.__spLogged++ < 3) { window.__spLogged ||= 1; console.info("[karaoke] spotify playback", JSON.stringify(d)); }
         playing = !d.isPaused; pos = d.position || 0; at = performance.now(); if (d.duration) dur = d.duration;
         if (playing) { clearTimeout(confirm); host.classList.remove("reveal"); }
         // song (or 30 s preview) finished -> next one
