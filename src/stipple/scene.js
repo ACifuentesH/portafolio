@@ -9,7 +9,7 @@ const SCENE_GLSL = `vec2 scr(vec2 uv) { vec2 p = (uv - 0.5) * vec2(u.iResolution
 vec4 render(vec2 uv) {
   vec2 px = uv * u.iResolution.xy;
   float wave = 0.12 * sin(u.iTime.y + uv.y * 3.0);
-  float focus = smoothstep(0.3, 0.85, uv.x + wave + u.view.y * 0.22);
+  float focus = max(smoothstep(0.3, 0.85, uv.x + wave + u.view.y * 0.22), u.view.z);
   float rad = (mix(0.055, 0.014, focus) + u.fx.x * 0.02) * u.fx.y;
   vec2 asp = vec2(1.0 / u.iResolution.z, 1.0);
   float s = 0.0;
@@ -87,6 +87,32 @@ export function stippleFlow(canvas, params = {}) {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
   let texKey = "";
+  // lyrics mode: whole words, wrapped and centred inside a box (uv fractions), lit word by word
+  const drawLyric = (text, reveal, box, font) => {
+    tc.width = TW; tc.height = TH; ctx.clearRect(0, 0, TW, TH); ctx.fillStyle = "#ffffff";
+    ctx.textBaseline = "middle"; ctx.textAlign = "left";
+    const words = text.split(/\s+/).filter(Boolean), bw = (box[1] - box[0]) * TW, bh = (box[3] - box[2]) * TH;
+    let fs = Math.min(TH / 3.2, bh), lines;
+    for (; fs > 8; fs *= 0.93) {
+      ctx.font = "800 " + fs + "px " + font;
+      const sp = ctx.measureText(" ").width; lines = [[]]; let w = 0, ok = true;
+      for (const wd of words) {
+        const ww = ctx.measureText(wd).width; if (ww > bw) { ok = false; break; }
+        if (w && w + sp + ww > bw) { lines.push([]); w = 0; }
+        lines[lines.length - 1].push(wd); w += (w ? sp : 0) + ww;
+      }
+      if (ok && lines.length * fs * 1.02 <= bh) break;
+    }
+    const lh = fs * 1.02, cx = (box[0] + box[1]) / 2 * TW, top = (box[2] + box[3]) / 2 * TH - (lines.length * lh) / 2 + lh / 2;
+    const sp = ctx.measureText(" ").width; let n = 0;
+    lines.forEach((ln, li) => {
+      const lw = ln.reduce((a, wd) => a + ctx.measureText(wd).width, 0) + sp * (ln.length - 1);
+      let x = cx - lw / 2;
+      for (const wd of ln) { ctx.globalAlpha = n++ < reveal ? 1 : 0.16; ctx.fillText(wd, x, top + li * lh); x += ctx.measureText(wd).width + sp; }
+    });
+    ctx.globalAlpha = 1;
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, tc);
+  };
   const drawText = (src, step, per, font, shift) => {
     const L = src.length; tc.width = TW; tc.height = TH; ctx.clearRect(0, 0, TW, TH); ctx.fillStyle = "#ffffff";
     // 16:9 keeps the scene's own size (TH / 3.6); a taller screen caps it so a row of letters still fits
@@ -108,8 +134,14 @@ export function stippleFlow(canvas, params = {}) {
     const c = P.clock && P.clock();
     if (c) { t = (c.beats / 16) % 1; src = String(c.text || " ").toUpperCase() + " "; L = src.length; step = ((c.step % L) + L) % L; stepT = c.beats - Math.floor(c.beats); }
     const shift = Math.round(P.shift * 100) / 100;
-    const font = P.fontFamily + ", system-ui, sans-serif", key = src + "|" + step + "|" + per + "|" + font + "|" + TH + "|" + shift;
-    if (key !== texKey) { texKey = key; drawText(src, step, per, font, shift); }
+    const font = P.fontFamily + ", system-ui, sans-serif";
+    if (c && c.box) {
+      const box = c.box.map((v) => Math.round(v * 200) / 200), key = "L|" + src + "|" + c.reveal + "|" + box + "|" + font + "|" + TH;
+      if (key !== texKey) { texKey = key; drawLyric(src.trim(), c.reveal, box, font); }
+    } else {
+      const key = src + "|" + step + "|" + per + "|" + font + "|" + TH + "|" + shift;
+      if (key !== texKey) { texKey = key; drawText(src, step, per, font, shift); }
+    }
     gl.viewport(0, 0, W, H);
     gl.uniform3f(uRes, W, H, W / H);
     // the runtime passes the loop position (time: t, 0..1) as iTime.x, so the grain re-rolls 30 times a loop,
@@ -117,8 +149,9 @@ export function stippleFlow(canvas, params = {}) {
     gl.uniform2f(uTime, t, t * Math.PI * 2);
     // blur is measured against the screen height, so on tall screens shrink it with the letters
     const narrow = Math.min(1, W / H / (16 / 9));
-    gl.uniform4f(uFx, Math.exp(-stepT * 7) * 0.8, P.blur * narrow, 1.5 * P.grain * (minDim / 1080), P.flow * (minDim / 1080));
-    gl.uniform4f(uView, P.size, P.shift, 0, 0);
+    const lyric = !!(c && c.box); // lyrics: sharper and less blur so the words read
+    gl.uniform4f(uFx, Math.exp(-stepT * 7) * (lyric ? 0.45 : 0.8), P.blur * narrow * (lyric ? 0.5 : 1), 1.5 * P.grain * (minDim / 1080), P.flow * (minDim / 1080));
+    gl.uniform4f(uView, P.size, P.shift, lyric ? 0.75 : 0, 0);
     gl.uniform4fv(uBg, rgb(P.backgroundColor)); gl.uniform4fv(uInk, rgb(P.ink));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };

@@ -35,18 +35,19 @@ export const lyrics = (song) => lyricsCache[song.id] ??= fetch(`https://lrclib.n
 // full song + synced lyrics -> follows the real timing; 30 s preview (or plain lyrics) -> a new line every 8 beats
 export function lyricClock(song, lyr, posMs, durMs) {
   const beats = (posMs / 60000) * song.bpm;
-  if (!lyr?.lines?.length) return { beats, text: song.title, step: Math.floor(beats) };
+  if (!lyr?.lines?.length) return { beats, text: song.title, step: 0, reveal: 99 };
   const L = lyr.lines, preview = !lyr.synced || durMs < 40000 || (lyr.duration && Math.abs(durMs - lyr.duration) > 8000);
   let i, start, end;
   if (preview) { i = Math.floor(beats / 8) % L.length; start = Math.floor(beats / 8) * 8; end = start + 8; }
   else {
     i = L.findIndex((l) => l.t > posMs) - 1; if (i === -2) i = L.length - 1;
-    if (i < 0) return { beats, text: song.title, step: Math.floor(beats) }; // intro, before the first line
+    if (i < 0) return { beats, text: song.title, step: 0, reveal: 99 }; // intro, before the first line
     start = (L[i].t / 60000) * song.bpm; end = ((L[i + 1]?.t ?? L[i].t + 4000) / 60000) * song.bpm;
   }
-  const text = L[i].text, inLine = Math.max(0, beats - start);
-  const perBeat = Math.min(4, Math.max(1, Math.round((text.length + 1) / Math.max(1, end - start))));
-  return { beats, text, step: Math.floor(inLine) * perBeat };
+  const text = L[i].text, inLine = Math.max(0, beats - start), n = text.split(/\s+/).length;
+  // words light up one after another, spread over the first 80% of the line, on the beat
+  const perWord = Math.max(0.5, ((end - start) * 0.8) / n);
+  return { beats, text, step: 0, reveal: Math.min(n, 1 + Math.floor(inLine / perWord)) };
 }
 
 // ---------- palette from the cover ----------

@@ -66,7 +66,12 @@ export function karaoke({ sf, params, paint, demo }) {
 
   // ---------- the scene follows the song ----------
   const position = () => track ? Math.min(track.duration, track.position + (track.playing ? performance.now() - track.at : 0)) : 0;
-  sf.tweak({ clock: () => (track ? lyricClock(track.song, lyr, position(), track.duration) : null) });
+  // where the words go: the free part of the screen next to (desktop) or above (phone) the column
+  const lyricBox = () => {
+    const r = side.getBoundingClientRect(), W = innerWidth, H = innerHeight;
+    return W <= 640 ? [0.06, 0.94, 0.06, Math.max(0.3, r.top / H - 0.03)] : [Math.min(0.5, r.right / W + 0.04), 0.96, 0.1, 0.9];
+  };
+  sf.tweak({ clock: () => (track ? { ...lyricClock(track.song, lyr, position(), track.duration), box: lyricBox() } : null) });
 
   const onSong = async (i) => {
     const song = SONGS[i];
