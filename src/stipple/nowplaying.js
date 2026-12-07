@@ -39,13 +39,13 @@ export function karaoke({ sf, params, paint, demo }) {
       <span class="k-num">${String(i + 1).padStart(2, "0")}</span>
       <span class="k-art" data-art="${s.id}"></span>
       <span class="k-text"><b>${s.title}</b><small>${s.artist}</small></span>
-      <span class="k-bpm">${s.bpm} BPM</span>${eq}
+      <span class="k-bpm">${s.bpm ? `${s.bpm} BPM` : ""}</span>${eq}
     </button></li>`).join("");
   // songs listed by id only get their name from Spotify and their artist from the lyrics lookup
   const fillRow = (s, i) => { const b = list.querySelector(`[data-i="${i}"]`); b.querySelector("b").textContent = s.title || "…"; b.querySelector("small").textContent = s.artist; };
   SONGS.forEach((s, i) => meta(s.id).then((m) => {
     if (m.art) list.querySelector(`[data-art="${s.id}"]`).style.backgroundImage = `url("${m.art}")`;
-    if (!s.title && m.title) { s.title = m.title; fillRow(s, i); if (!s.artist) lyrics(s).then(() => fillRow(s, i)); }
+    if (!s.title && m.title) { s.title = m.title; fillRow(s, i); }
   }));
   SONGS.forEach((s, i) => { if (!s.title) fillRow(s, i); });
   list.addEventListener("click", (e) => { const b = e.target.closest(".k-row"); if (b) choose(+b.dataset.i); });

@@ -4,13 +4,13 @@
 // id = the part after open.spotify.com/track/ · bpm by hand (Spotify no longer shares it with new apps)
 // bg/ink = fallback colours if the cover can't be read
 export const SONGS = [
-  { id: "0VjIjW4GlUZAMYd2vXMi3b", title: "Blinding Lights", artist: "The Weeknd", bpm: 171, bg: "#c8102e", ink: "#000000" },
-  { id: "003vvx7Niy0yvhvHt4a68B", title: "Mr. Brightside", artist: "The Killers", bpm: 148, bg: "#d9c6a5", ink: "#1b1b1b" },
-  { id: "7qiZfU4dY1lWllzX7mPBI3", title: "Shape of You", artist: "Ed Sheeran", bpm: 96, bg: "#4fb7c9", ink: "#ff7a1a" },
-  { id: "4u7EnebtmKWzUH433cf5Qv", title: "Bohemian Rhapsody", artist: "Queen", bpm: 72, bg: "#111111", ink: "#e9d9a8" },
-  { id: "5ghIJDpPoe3CfHMGu71E6T", title: "Smells Like Teen Spirit", artist: "Nirvana", bpm: 117, bg: "#1f7ed1", ink: "#ffffff" },
+  // name comes from Spotify; artist + bpm still to fill in (lyrics are only looked up once the artist is set)
+  { id: "15U5RHzuLMPNFThQqfKL0U", title: "", artist: "", bpm: 0, bg: "#1db954", ink: "#000000" },
+  { id: "5MffAkbuTPBqRdPuPzaEb5", title: "", artist: "", bpm: 0, bg: "#1db954", ink: "#000000" },
+  { id: "4TBHfv2isYco3fNKjQ8oSI", title: "", artist: "", bpm: 0, bg: "#1db954", ink: "#000000" },
+  { id: "0Tz4SUJBcaw7F90HfZXmyy", title: "", artist: "", bpm: 0, bg: "#1db954", ink: "#000000" },
   // fixed colours: ballet pink (video) + the sky blue of the album cover
-  { id: "4LfCY65LvojKjWEnU7fNN4", title: "Stupid Song", artist: "Olivia Rodrigo", bpm: 128, bg: "#f6c9d8", ink: "#5f93bf", fixed: true, video: "/stipple/video/song6.mp4" },
+  { id: "4LfCY65LvojKjWEnU7fNN4", title: "Stupid Song", artist: "Olivia Rodrigo", bpm: 128, bg: "#f6c9d8", ink: "#5f93bf", fixed: true, video: "/stipple/video/stupid-song.mp4" },
 ];
 
 // ---------- cover art (Spotify oEmbed) ----------
@@ -28,7 +28,7 @@ const clean = (s) => s.replace(/[()[\]"“”¿?¡!.,;:]/g, "").replace(/\s+/g, 
 const lyricsCache = {};
 const norm = (s) => (s || "").toLowerCase().normalize("NFD").replace(/[^a-z0-9]/g, "");
 const getJson = (url) => fetch(url).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-export const lyrics = (song) => lyricsCache[song.id] ??= (song.title ? Promise.resolve(song.title) : meta(song.id).then((m) => m.title))
+export const lyrics = (song) => lyricsCache[song.id] ??= !song.artist ? Promise.resolve(null) : (song.title ? Promise.resolve(song.title) : meta(song.id).then((m) => m.title))
   .then(async (title) => {
     const exact = song.artist && await getJson(`https://lrclib.net/api/get?${new URLSearchParams({ track_name: title, artist_name: song.artist })}`);
     if (exact && (exact.syncedLyrics || exact.plainLyrics)) return [exact];
@@ -46,7 +46,8 @@ export const lyrics = (song) => lyricsCache[song.id] ??= (song.title ? Promise.r
 // which lyric line and which letter to show, from the playback position.
 // full song + synced lyrics -> follows the real timing; 30 s preview (or plain lyrics) -> a new line every 8 beats
 export function lyricClock(song, lyr, posMs, durMs) {
-  const beats = (posMs / 60000) * song.bpm;
+  const bpm = song.bpm || 120; // 0 = not known yet
+  const beats = (posMs / 60000) * bpm;
   if (!lyr?.lines?.length) return { beats, text: song.title, step: 0, reveal: 99 };
   const preview = !lyr.synced || durMs < 40000 || (lyr.duration && Math.abs(durMs - lyr.duration) > 8000);
   const L = preview ? lyr.lines.filter((l) => l.text) : lyr.lines;
@@ -61,11 +62,11 @@ export function lyricClock(song, lyr, posMs, durMs) {
     const next = Math.min(L[i + 1]?.t ?? Infinity, L[i].t + n * 450 + 3000);
     // instrumental gap (empty line) or the line is over: no words, just the dots
     if (!L[i].text || posMs > next) return { beats, text: "", step: 0, reveal: 0 };
-    start = (L[i].t / 60000) * song.bpm; end = (next / 60000) * song.bpm;
+    start = (L[i].t / 60000) * bpm; end = (next / 60000) * bpm;
   }
   const text = L[i].text, inLine = Math.max(0, beats - start), n = text.split(/\s+/).length;
   // words light up one after another on the beat, at singing pace (never slower than ~0.45 s a word)
-  const perWord = Math.max(0.5, Math.min(((end - start) * 0.8) / n, (0.45 * song.bpm) / 60));
+  const perWord = Math.max(0.5, Math.min(((end - start) * 0.8) / n, (0.45 * bpm) / 60));
   return { beats, text, step: 0, reveal: Math.min(n, 1 + Math.floor(inLine / perWord)) };
 }
 
