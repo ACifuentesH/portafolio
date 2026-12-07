@@ -1,7 +1,7 @@
 import { gsap } from "gsap";
 import { SPECIES } from "./species.js";
 import { LAYOUT } from "./layout.js";
-import { paperTile, stampMask } from "./texture.js";
+import { paperTile, stampMask, hookCursor } from "./texture.js";
 import { water } from "./water.js";
 import { tweaks, loadTweaks, snapshot } from "./tweak.js";
 import { PRESETS, PRESET_ORDER, PRESET_LABEL, pageColors, fishColors } from "./presets.js";
@@ -30,7 +30,12 @@ if (!PRESET_ORDER.includes(active)) active = "actual";
 const presetData = (n) => (n === "actual" ? ACTUAL : n === "custom" ? CUSTOM : PRESETS[n]);
 const setColors = (d) => { for (const s of SPECIES) Object.assign(s, d.colors[s.id]); Object.assign(PAGE, d.page); };
 setColors(presetData(active));
-const stylePage = () => { for (const k in PAGE) document.documentElement.style.setProperty("--" + k, PAGE[k]); if (waterReady) clipWater(); };
+const stylePage = () => {
+  const root = document.documentElement.style;
+  for (const k in PAGE) root.setProperty("--" + k, PAGE[k]);
+  root.setProperty("--hook", hookCursor(PAGE.mastB, SPECIES[0].a));
+  if (waterReady) clipWater();
+};
 let waterReady = false;
 stylePage();
 
