@@ -4,6 +4,7 @@ import { renderPrint } from "./print.js";
 import { LAYOUT } from "./layout.js";
 import { water } from "./water.js";
 import { tweaks, loadTweaks, snapshot } from "./tweak.js";
+import { PRESETS, PRESET_ORDER, PRESET_LABEL, pageColors, fishColors } from "./presets.js";
 
 const $ = (id) => document.getElementById(id);
 const board = $("board"), wrap = $("pcWrap"), pc = $("pc"), pcFish = $("pcFish");
@@ -18,7 +19,16 @@ const PAGE = { paper: "#fffcd1", card: "#ffd6e4", rule: "#fe90f5", ink: "#f392ec
   mastBg: "#f592ee", mastA: "#ffffff", mastB: "#0a39ca", mastInk: "#ffffff",
   titleSize: 1.2, titleX: -8, titleY: 0, badgeSize: 0.68, badgeX: -7, badgeY: 20, infoX: 0, infoY: 0 };
 const defaults = snapshot(SPECIES, LAYOUT, WATER, PAGE);
+const ACTUAL = { colors: fishColors(SPECIES), page: pageColors(PAGE) };
 loadTweaks(SPECIES, LAYOUT, WATER, PAGE);
+// colour presets: the saved tweak colours are the "custom" one
+let CUSTOM = { colors: fishColors(SPECIES), page: pageColors(PAGE) };
+const PKEY = "fishpedia-preset";
+let active = "actual"; try { active = localStorage.getItem(PKEY) || "actual"; } catch {}
+if (!PRESET_ORDER.includes(active)) active = "actual";
+const presetData = (n) => (n === "actual" ? ACTUAL : n === "custom" ? CUSTOM : PRESETS[n]);
+const setColors = (d) => { for (const s of SPECIES) Object.assign(s, d.colors[s.id]); Object.assign(PAGE, d.page); };
+setColors(presetData(active));
 const stylePage = () => { for (const k in PAGE) document.documentElement.style.setProperty("--" + k, PAGE[k]); if (waterReady) clipWater(); };
 let waterReady = false;
 stylePage();
@@ -146,5 +156,36 @@ addEventListener("resize", () => { if (cur >= 0) placeFish(cur, null); });
 
 document.fonts.ready.then(printAll);
 
-tweaks({ defaults, SPECIES, LAYOUT, WATER, PAGE, stylePage, cells, styleCell, styleWater,
+/* ---------- preset switcher ---------- */
+const chips = document.createElement("div"); chips.className = "presets"; chips.setAttribute("role", "radiogroup"); chips.setAttribute("aria-label", "Colour preset");
+chips.innerHTML = PRESET_ORDER.map((n) => `<button role="radio" data-p="${n}" title="${PRESET_LABEL[n]}"><i></i><span>${PRESET_LABEL[n]}</span></button>`).join("");
+document.querySelector(".mast").insertBefore(chips, document.querySelector(".colophon"));
+function paintChips() {
+  chips.querySelectorAll("button").forEach((b) => {
+    const d = presetData(b.dataset.p), c = d.colors;
+    b.querySelector("i").style.background = `conic-gradient(${d.page.mastBg} 0 25%, ${c.tai.a} 0 50%, ${d.page.paper} 0 75%, ${c.maguro.a} 0)`;
+    b.setAttribute("aria-checked", b.dataset.p === active);
+  });
+}
+function applyPreset(n) {
+  active = n; try { localStorage.setItem(PKEY, n); } catch {}
+  setColors(presetData(n)); cells.forEach((_, i) => styleCell(i)); stylePage();
+  if (cur >= 0) fill(cur);
+  paintChips(); tw.sync();
+}
+chips.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) applyPreset(b.dataset.p); });
+// editing a colour in the tweak panel always edits "custom" (starting from whatever is showing)
+const onColorEdit = () => {
+  if (active === "custom") return;
+  CUSTOM = { colors: fishColors(SPECIES), page: pageColors(PAGE) }; active = "custom";
+  try { localStorage.setItem(PKEY, active); } catch {}
+  paintChips();
+};
+const persist = (d) => {
+  if (active === "custom") { CUSTOM = { colors: fishColors(SPECIES), page: pageColors(PAGE) }; paintChips(); }
+  d.colors = CUSTOM.colors; Object.assign(d.page, CUSTOM.page); return d;
+};
+
+const tw = tweaks({ onColorEdit, persist, defaults, SPECIES, LAYOUT, WATER, PAGE, stylePage, cells, styleCell, styleWater,
   openCard: (i) => open(i), closeCard: () => close(), isOpen: () => cur >= 0, refit: () => cur >= 0 && placeFish(cur, null) });
+paintChips();

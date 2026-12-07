@@ -29,6 +29,12 @@ button:focus-visible{outline:2px solid var(--pink);outline-offset:3px}
 .badge text{font:9.4px var(--stamp);fill:currentColor;letter-spacing:.06em}
 .badge b{position:absolute;inset:0;display:grid;place-items:center;text-align:center;font:800 19cqw/1.05 var(--min);color:var(--mastA)}
 @keyframes spin{to{transform:rotate(360deg)}}
+/* colour presets */
+.presets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:0 0 1.6vh}
+.presets button{display:flex;align-items:center;gap:6px;font-size:9px;letter-spacing:.05em;color:var(--mastInk);padding:4px 6px 4px 4px;border:1.2px solid color-mix(in srgb,var(--mastInk) 45%,transparent);border-radius:999px;text-align:left;line-height:1.05;min-width:0}
+.presets button span{overflow:hidden;text-overflow:ellipsis}
+.presets i{flex:0 0 auto;width:16px;height:16px;border-radius:50%;border:1px solid color-mix(in srgb,var(--mastInk) 60%,transparent)}
+.presets button[aria-checked=true]{background:var(--mastInk);color:var(--mastBg);border-color:var(--mastInk)}
 .colophon{display:grid;gap:4px;font-size:10px;letter-spacing:.06em}
 .colophon b{font-weight:400;font-size:clamp(16px,1.5vw,22px);color:var(--mastA)}
 .colophon span:last-child{font:700 13px var(--min);margin-top:4px}
@@ -139,6 +145,8 @@ button:focus-visible{outline:2px solid var(--pink);outline-offset:3px}
   .title{writing-mode:horizontal-tb;font-size:clamp(38px,11vw,70px)}
   .badge{width:76px;margin:0 0 0 auto}
   .colophon{order:3}
+  .presets{position:fixed;left:8px;bottom:8px;z-index:12;margin:0;display:flex;gap:4px;padding:4px;background:var(--mastBg);border-radius:999px}
+  .presets button{padding:4px}.presets button span{display:none}
   .board{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(5,minmax(0,1fr));
     grid-template-areas:"maguro maguro maguro tako" "tai tai ika tako" "sanma sanma ika sake" "karei saba saba sake" "fugu iwashi kinme ankou"}
   .pc{width:min(92vw,calc(78vh * .66));aspect-ratio:.66;grid-template-columns:1fr;grid-template-rows:38% 1fr}

@@ -16,7 +16,7 @@ export function loadTweaks(SPECIES, LAYOUT, WATER, PAGE) {
 
 export const snapshot = (SPECIES, LAYOUT, WATER, PAGE) => JSON.parse(JSON.stringify({ colors: Object.fromEntries(SPECIES.map((s) => [s.id, { a: s.a, b: s.b }])), layout: LAYOUT, water: WATER, page: PAGE }));
 
-export function tweaks({ defaults, SPECIES, LAYOUT, WATER, PAGE, stylePage, cells, styleCell, styleWater, openCard, closeCard, isOpen, refit }) {
+export function tweaks({ onColorEdit, persist, defaults, SPECIES, LAYOUT, WATER, PAGE, stylePage, cells, styleCell, styleWater, openCard, closeCard, isOpen, refit }) {
   let sel = 0, on = false;
 
   const btn = document.createElement("button"); btn.className = "tw-toggle"; btn.textContent = "⚙ TWEAK";
@@ -69,12 +69,13 @@ export function tweaks({ defaults, SPECIES, LAYOUT, WATER, PAGE, stylePage, cell
     });
     cells.forEach((c, i) => c.classList.toggle("tw-sel", on && i === sel));
   };
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(dump())); } catch {} };
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(persist(dump()))); } catch {} };
   const dump = () => snapshot(SPECIES, LAYOUT, WATER, PAGE);
 
   p.addEventListener("input", (e) => {
     const el = e.target, k = el.dataset.k; if (!k) return;
     if (k === "pick") { sel = +el.value; if (isOpen()) openCard(sel); return sync(); }
+    if (el.type === "color" && !k.startsWith("w.")) onColorEdit();
     const s = SPECIES[sel], v = el.type === "checkbox" ? (el.checked ? 1 : 0) : el.type === "color" ? el.value : +el.value, [g, f] = k.split(".");
     if (k === "a" || k === "b") { s[k] = v; styleCell(sel); if (isOpen()) openCard(sel, true); }
     else if (g === "w") { WATER[f] = v; styleWater(); }
@@ -86,10 +87,11 @@ export function tweaks({ defaults, SPECIES, LAYOUT, WATER, PAGE, stylePage, cell
   p.addEventListener("click", (e) => {
     const a = e.target.dataset?.a; if (!a) return;
     if (a === "copy") {
-      const txt = JSON.stringify(dump(), null, 1);
+      const txt = JSON.stringify(persist(dump()), null, 1);
       navigator.clipboard?.writeText(txt).then(() => flash(e.target, "COPIED ✓"), () => prompt("Copy this:", txt));
       return;
     }
+    onColorEdit();
     const d = defaults, ids = a === "all" ? SPECIES.map((s) => s.id) : [SPECIES[sel].id];
     for (const id of ids) {
       const s = SPECIES.find((x) => x.id === id); Object.assign(s, d.colors[id]);
@@ -107,4 +109,5 @@ export function tweaks({ defaults, SPECIES, LAYOUT, WATER, PAGE, stylePage, cell
   btn.addEventListener("click", toggle);
   addEventListener("keydown", (e) => { if (e.key === "t" && !/INPUT|SELECT/.test(e.target.tagName)) toggle(); });
   sync();
+  return { sync };
 }
