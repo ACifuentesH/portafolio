@@ -4,23 +4,25 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Stipple Flow</title>
-<style>
-  html,body{margin:0;height:100%;overflow:hidden;background:#0b0b0d;color:#f2f2f2;font:13px/1.4 system-ui,sans-serif}
-  /* one screen, no scroll: the 16:9 piece is as large as the window allows and stays centred */
-  .stage{position:fixed;inset:0;display:grid;place-items:center}
-  .frame{width:min(100vw,calc(100vh * 16 / 9));aspect-ratio:16/9}
-  swishy-embed{display:block;width:100%;height:100%}
-  swishy-embed a{color:inherit;opacity:.6}
-</style>
-<script src="https://www.swishy.ai/embed.js" async></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@800&display=swap">
+<link rel="stylesheet" href="/src/stipple/style.css">
 </head>
 <body>
-<main class="stage">
-  <div class="frame">
-    <swishy-embed template="anim-stipple-flow" aspect="16:9">
-      <a href="https://www.swishy.ai/templates/anim-stipple-flow">Made with Swishy</a>
-    </swishy-embed>
-  </div>
+<main class="stage" id="stage">
+  <canvas id="sf" aria-label="Stipple Flow animation"></canvas>
 </main>
+<button class="knob" id="knob" aria-expanded="false" aria-controls="panel">EDIT</button>
+<form class="panel" id="panel" hidden>
+  <label><span>Text</span><input name="text" maxlength="24"></label>
+  <label><span>Background</span><input name="backgroundColor" type="color"></label>
+  <label><span>Ink</span><input name="ink" type="color"></label>
+  <label><span>Letters per line</span><input name="perLine" type="range" min="2" max="9" step="1"></label>
+  <label><span>Grain</span><input name="grain" type="range" min="0.3" max="2" step="0.05"></label>
+  <label><span>Blur</span><input name="blur" type="range" min="0" max="2" step="0.05"></label>
+  <p class="credit">Scene: <a href="https://swishy.ai/templates/stipple-flow-copy" target="_blank" rel="noopener">Stipple Flow, made with Swishy</a></p>
+</form>
+<script type="module" src="/src/stipple/main.js"></script>
 </body>
 </html>

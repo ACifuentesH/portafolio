@@ -1,0 +1,115 @@
+// Stipple Flow (Copy) — scene from Swishy (https://swishy.ai/templates/stipple-flow-copy),
+// Swishy Template Licence v1: free for commercial use in your own products; not for resale as a template.
+// Ported to plain WebGL2: the GLSL `render()` below is the scene's own shader, unchanged; this file supplies
+// the uniforms, the scrolling-letters texture and the 30fps / 240-frame loop the Swishy runtime would.
+export const DEFAULTS = { backgroundColor: "#1db954", text: "spotify", ink: "#000000", perLine: 4, grain: 1, blur: 1, size: 1, cycles: 1, fontFamily: "Montserrat" };
+
+const SCENE_GLSL = `vec2 scr(vec2 uv) { vec2 p = (uv - 0.5) * vec2(u.iResolution.z, 1.0); return vec2(p.x, -p.y) / u.view.x; }
+vec4 render(vec2 uv) {
+  vec2 px = uv * u.iResolution.xy;
+  float wave = 0.12 * sin(u.iTime.y + uv.y * 3.0);
+  float focus = smoothstep(0.3, 0.85, uv.x + wave);
+  float rad = (mix(0.055, 0.014, focus) + u.fx.x * 0.02) * u.fx.y;
+  vec2 asp = vec2(1.0 / u.iResolution.z, 1.0);
+  float s = 0.0;
+  for (int i = 0; i < 12; i++) {
+    float fi = float(i); float an = fi * 2.39996;
+    s += texture(iChannel0, uv + vec2(cos(an), sin(an)) * sqrt((fi + 0.5) / 12.0) * rad * asp).a;
+  }
+  s /= 12.0;
+  float halo = 0.0;
+  for (int i = 0; i < 8; i++) {
+    float an = float(i) * 0.785398 + 0.3;
+    halo += texture(iChannel0, uv + vec2(cos(an), sin(an)) * (rad * 2.5 + 0.035) * asp).a;
+  }
+  halo /= 8.0;
+  vec2 fl = vec2(cos(u.iTime.y), sin(u.iTime.y)) * 0.4;
+  float haze = 0.5 + 0.5 * simplex2(uv * vec2(3.0, 2.0) + fl);
+  float lum = s * 0.9 + halo * 0.45 + haze * 0.14 * (1.0 - focus * 0.4);
+  float slot = floor(u.iTime.x * 30.0);
+  float th = hash21(floor(px / max(1.0, u.fx.z)) + slot * 17.13);
+  float v = smoothstep(th - 0.1, th + 0.1, lum * 1.12);
+  vec3 col = mix(u.bg.rgb, u.ink.rgb, v);
+  return vec4(col, 1.0);
+}`;
+
+// the runtime's "hash" and "simplex2" includes (standard versions)
+const INCLUDES = `float hash21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+vec3 _perm(vec3 x){ return mod(((x * 34.0) + 1.0) * x, 289.0); }
+float simplex2(vec2 v){
+  const vec4 C = vec4(0.211324865405187, 0.366025403784439, -0.577350269189626, 0.024390243902439);
+  vec2 i = floor(v + dot(v, C.yy)); vec2 x0 = v - i + dot(i, C.xx);
+  vec2 i1 = (x0.x > x0.y) ? vec2(1.0, 0.0) : vec2(0.0, 1.0);
+  vec4 x12 = x0.xyxy + C.xxzz; x12.xy -= i1; i = mod(i, 289.0);
+  vec3 p = _perm(_perm(i.y + vec3(0.0, i1.y, 1.0)) + i.x + vec3(0.0, i1.x, 1.0));
+  vec3 m = max(0.5 - vec3(dot(x0, x0), dot(x12.xy, x12.xy), dot(x12.zw, x12.zw)), 0.0); m = m * m; m = m * m;
+  vec3 x = 2.0 * fract(p * C.www) - 1.0; vec3 h = abs(x) - 0.5; vec3 ox = floor(x + 0.5); vec3 a0 = x - ox;
+  m *= 1.79284291400159 - 0.85373472095314 * (a0 * a0 + h * h);
+  vec3 g; g.x = a0.x * x0.x + h.x * x0.y; g.yz = a0.yz * x12.xz + h.yz * x12.yw;
+  return 130.0 * dot(m, g);
+}`;
+
+const VS = `#version 300 es
+in vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }`;
+const FS = `#version 300 es
+precision highp float;
+struct U { vec3 iResolution; vec2 iTime; vec4 fx; vec4 view; vec4 bg; vec4 ink; };
+uniform U u; uniform sampler2D iChannel0; out vec4 outColor;
+${INCLUDES}
+${SCENE_GLSL}
+void main(){ outColor = render(gl_FragCoord.xy / u.iResolution.xy); }`;
+
+const rgb = (hex) => { const h = String(hex).replace("#", ""), f = h.length === 3 ? [...h].map((c) => c + c).join("") : h.slice(0, 6), n = parseInt(f, 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255, 1]; };
+
+export function stippleFlow(canvas, params = {}) {
+  const P = { ...DEFAULTS, ...params };
+  const gl = canvas.getContext("webgl2", { antialias: false });
+  if (!gl) throw new Error("WebGL2 not available");
+  const sh = (t, src) => { const s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+  const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(pr); gl.useProgram(pr);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(pr, "p"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  const U = (n) => gl.getUniformLocation(pr, n);
+  const uRes = U("u.iResolution"), uTime = U("u.iTime"), uFx = U("u.fx"), uView = U("u.view"), uBg = U("u.bg"), uInk = U("u.ink");
+  gl.uniform1i(U("iChannel0"), 0);
+
+  // the letters texture: a 960x540 block of the text, `perLine` letters a row, shifted one letter per step
+  const TW = 960, TH = 540, tc = document.createElement("canvas"); tc.width = TW; tc.height = TH; const ctx = tc.getContext("2d");
+  const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+  let texKey = "";
+  const drawText = (src, step, per, font) => {
+    const L = src.length; ctx.clearRect(0, 0, TW, TH); ctx.fillStyle = "#ffffff";
+    const fs = TH / 3.6; ctx.font = "800 " + fs + "px " + font; ctx.textBaseline = "alphabetic"; ctx.textAlign = "center";
+    const adv = fs * 0.8, x0 = TW * 1.05 - per * adv;
+    for (let line = 0; line < 6; line++) for (let c = 0; c < per; c++) ctx.fillText(src[(step + line * per + c) % L], x0 + (c + 0.5) * adv, -fs * 0.12 + (line + 0.82) * fs * 0.98);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, tc);
+  };
+
+  const FPS = 30, DUR = 240;
+  let frame = 0, last = performance.now(), acc = 0, raf = 0;
+  const draw = () => {
+    const W = canvas.width, H = canvas.height, minDim = Math.min(W, H);
+    const cycles = Math.max(1, Math.round(P.cycles)), t = ((frame / DUR) * cycles) % 1;
+    const src = String(P.text || " ").toUpperCase() + " ", L = src.length;
+    const step = Math.floor(t * L) % L, stepT = t * L - Math.floor(t * L), per = Math.max(1, Math.round(P.perLine));
+    const font = P.fontFamily + ", system-ui, sans-serif", key = src + "|" + step + "|" + per + "|" + font;
+    if (key !== texKey) { texKey = key; drawText(src, step, per, font); }
+    gl.viewport(0, 0, W, H);
+    gl.uniform3f(uRes, W, H, W / H);
+    gl.uniform2f(uTime, frame / FPS, t * Math.PI * 2);
+    gl.uniform4f(uFx, Math.exp(-stepT * 7) * 0.8, P.blur, 1.5 * P.grain * (minDim / 1080), 0);
+    gl.uniform4f(uView, P.size, 0, 0, 0);
+    gl.uniform4fv(uBg, rgb(P.backgroundColor)); gl.uniform4fv(uInk, rgb(P.ink));
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  };
+  const loop = (now) => {
+    acc += Math.min(0.25, (now - last) / 1000); last = now;
+    while (acc >= 1 / FPS) { acc -= 1 / FPS; frame = (frame + 1) % DUR; }
+    draw(); raf = requestAnimationFrame(loop);
+  };
+  raf = requestAnimationFrame(loop);
+  return { set(next) { Object.assign(P, next); texKey = ""; draw(); }, draw, stop: () => cancelAnimationFrame(raf), get params() { return { ...P }; } };
+}
