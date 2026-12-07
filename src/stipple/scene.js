@@ -26,7 +26,15 @@ vec4 render(vec2 uv) {
   halo /= 8.0;
   vec2 fl = vec2(cos(u.iTime.y), sin(u.iTime.y)) * 0.4;
   float haze = 0.5 + 0.5 * simplex2(uv * vec2(3.0, 2.0) + fl);
-  float lum = s * 0.9 + halo * 0.45 + haze * 0.14 * (1.0 - focus * 0.4);
+  float lum = s * 0.9 + halo * 0.45 + haze * 0.14 * (1.0 - focus * 0.4) * (1.0 - u.vid.x * 0.7);
+  // background video, drawn with the same dots (dark parts of the frame = ink), cleared around the words
+  if (u.vid.x > 0.001) {
+    float sa = u.iResolution.z, va = u.vid.y;
+    vec2 vu = sa > va ? vec2(uv.x, (uv.y - 0.5) * (va / sa) + 0.5) : vec2((uv.x - 0.5) * (sa / va) + 0.5, uv.y);
+    vec3 vc = texture(iChannel1, vu).rgb;
+    float vl = smoothstep(0.3, 1.0, 1.0 - dot(vc, vec3(0.299, 0.587, 0.114)));
+    lum = max(lum, vl * 0.72 * u.vid.x * (1.0 - clamp(halo * 2.2, 0.0, 1.0)));
+  }
   // flowing grain: instead of re-rolling every step, the dot field drifts on a slow looping current
   // and is gently warped by noise, so the stipple streams instead of flickering
   float cell = max(1.0, u.fx.z);
@@ -59,8 +67,8 @@ const VS = `#version 300 es
 in vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }`;
 const FS = `#version 300 es
 precision highp float;
-struct U { vec3 iResolution; vec2 iTime; vec4 fx; vec4 view; vec4 bg; vec4 ink; };
-uniform U u; uniform sampler2D iChannel0; out vec4 outColor;
+struct U { vec3 iResolution; vec2 iTime; vec4 fx; vec4 view; vec4 bg; vec4 ink; vec4 vid; };
+uniform U u; uniform sampler2D iChannel0; uniform sampler2D iChannel1; out vec4 outColor;
 ${INCLUDES}
 ${SCENE_GLSL}
 void main(){ outColor = render(gl_FragCoord.xy / u.iResolution.xy); }`;
@@ -76,8 +84,13 @@ export function stippleFlow(canvas, params = {}) {
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
   const loc = gl.getAttribLocation(pr, "p"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
   const U = (n) => gl.getUniformLocation(pr, n);
-  const uRes = U("u.iResolution"), uTime = U("u.iTime"), uFx = U("u.fx"), uView = U("u.view"), uBg = U("u.bg"), uInk = U("u.ink");
-  gl.uniform1i(U("iChannel0"), 0);
+  const uRes = U("u.iResolution"), uTime = U("u.iTime"), uFx = U("u.fx"), uView = U("u.view"), uBg = U("u.bg"), uInk = U("u.ink"), uVid = U("u.vid");
+  gl.uniform1i(U("iChannel0"), 0); gl.uniform1i(U("iChannel1"), 1);
+  // optional background video (P.video = <video>, P.videoMix = 0..1)
+  const vtex = gl.createTexture(); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, vtex);
+  for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255, 255, 255, 255]));
+  gl.activeTexture(gl.TEXTURE0);
 
   // the letters texture: a 960x540 block of the text, `perLine` letters a row, shifted one letter per step
   // it follows the screen's shape (960 wide, height to match) so letters never stretch on a non-16:9 screen
@@ -153,6 +166,9 @@ export function stippleFlow(canvas, params = {}) {
     gl.uniform4f(uFx, Math.exp(-stepT * 7) * (lyric ? 0.45 : 0.8), P.blur * narrow * (lyric ? 0.5 : 1), 1.5 * P.grain * (minDim / 1080), P.flow * (minDim / 1080));
     gl.uniform4f(uView, P.size, P.shift, lyric ? 0.75 : 0, 0);
     gl.uniform4fv(uBg, rgb(P.backgroundColor)); gl.uniform4fv(uInk, rgb(P.ink));
+    const v = P.video, mixV = v && v.readyState >= 2 && v.videoWidth ? (P.videoMix || 0) : 0;
+    if (mixV > 0.001) { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, vtex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, v); gl.activeTexture(gl.TEXTURE0); }
+    gl.uniform4f(uVid, mixV, v && v.videoHeight ? v.videoWidth / v.videoHeight : 16 / 9, 0, 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
   const loop = (now) => {

@@ -3,7 +3,7 @@
 // letters, beat-synced motion, colours from the cover.
 import { animateView, spring } from "motion";
 import { guest } from "./guest.js";
-import { SONGS, cover, lyrics, lyricClock, palette, mixHex, stippleTitle } from "./karaoke.js";
+import { SONGS, cover, meta, lyrics, lyricClock, palette, mixHex, stippleTitle } from "./karaoke.js";
 
 const playIcon = (s) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>`;
 const pauseIcon = (s) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg>`;
@@ -40,7 +40,13 @@ export function karaoke({ sf, params, paint, demo }) {
       <span class="k-text"><b>${s.title}</b><small>${s.artist}</small></span>
       <span class="k-bpm">${s.bpm} BPM</span>${eq}
     </button></li>`).join("");
-  SONGS.forEach((s) => cover(s.id).then((u) => { if (u) list.querySelector(`[data-art="${s.id}"]`).style.backgroundImage = `url("${u}")`; }));
+  // songs listed by id only get their name from Spotify and their artist from the lyrics lookup
+  const fillRow = (s, i) => { const b = list.querySelector(`[data-i="${i}"]`); b.querySelector("b").textContent = s.title || "…"; b.querySelector("small").textContent = s.artist; };
+  SONGS.forEach((s, i) => meta(s.id).then((m) => {
+    if (m.art) list.querySelector(`[data-art="${s.id}"]`).style.backgroundImage = `url("${m.art}")`;
+    if (!s.title && m.title) { s.title = m.title; fillRow(s, i); if (!s.artist) lyrics(s).then(() => fillRow(s, i)); }
+  }));
+  SONGS.forEach((s, i) => { if (!s.title) fillRow(s, i); });
   list.addEventListener("click", (e) => { const b = e.target.closest(".k-row"); if (b) choose(+b.dataset.i); });
 
   // ---------- colours: glide from one song's palette to the next ----------
@@ -64,6 +70,24 @@ export function karaoke({ sf, params, paint, demo }) {
     requestAnimationFrame(step);
   };
 
+  // ---------- background video (per song, optional) ----------
+  const video = Object.assign(document.createElement("video"), { muted: true, loop: true, playsInline: true, preload: "auto", crossOrigin: "anonymous" });
+  video.setAttribute("playsinline", ""); video.setAttribute("muted", "");
+  let vmix = 0, vAnim = 0;
+  sf.tweak({ video, videoMix: 0 });
+  const fadeVideo = (to) => {
+    cancelAnimationFrame(vAnim);
+    const from = vmix, t0 = performance.now();
+    const step = (now) => { const k = ease(Math.min(1, (now - t0) / 900)); vmix = from + (to - from) * k; sf.tweak({ videoMix: vmix }); if (k < 1) vAnim = requestAnimationFrame(step); };
+    vAnim = requestAnimationFrame(step);
+  };
+  const setVideo = (song) => {
+    if (song.video) {
+      if (!video.src.endsWith(song.video)) { video.src = song.video; video.load(); }
+      video.play().catch(() => {}); fadeVideo(1);
+    } else { fadeVideo(0); setTimeout(() => { if (!SONGS[current]?.video) video.pause(); }, 950); }
+  };
+
   // ---------- the scene follows the song ----------
   const position = () => track ? Math.min(track.duration, track.position + (track.playing ? performance.now() - track.at : 0)) : 0;
   // where the words go: the free part of the screen next to (desktop) or above (phone) the column
@@ -75,7 +99,7 @@ export function karaoke({ sf, params, paint, demo }) {
 
   const onSong = async (i) => {
     const song = SONGS[i];
-    lyr = null;
+    lyr = null; setVideo(song);
     lyrics(song).then((l) => { if (current === i) lyr = l; });
     const pal = await palette(await cover(song.id), { bg: song.bg, ink: song.ink });
     if (current === i) glide(pal);
@@ -157,6 +181,7 @@ export function karaoke({ sf, params, paint, demo }) {
   const onState = (t) => {
     if (t.index !== current) { current = t.index; onSong(current); }
     track = t; render();
+    if (SONGS[current]?.video) { if (t.playing && video.paused) video.play().catch(() => {}); else if (!t.playing && !video.paused) video.pause(); }
   };
   const ctl = demo ? demoPlayer(onState) : guest({ tracks: SONGS, onState });
   const act = (what, arg) => {

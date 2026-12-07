@@ -21,7 +21,7 @@ export function guest({ tracks, onState, onStatus }) {
   const emit = async () => {
     if (i < 0) return;
     const t = tracks[i];
-    onState({ index: i, song: t, title: t.title, artist: t.artist, playing, position: pos, duration: dur || 30000, at, art: await cover(t.id) });
+    onState({ index: i, song: t, title: t.title || "…", artist: t.artist, playing, position: pos, duration: dur || 30000, at, art: await cover(t.id) });
   };
 
   const init = () => ready ??= loadApi().then((api) => new Promise((res) => {

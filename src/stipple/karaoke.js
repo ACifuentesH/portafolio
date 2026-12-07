@@ -9,12 +9,15 @@ export const SONGS = [
   { id: "7qiZfU4dY1lWllzX7mPBI3", title: "Shape of You", artist: "Ed Sheeran", bpm: 96, bg: "#4fb7c9", ink: "#ff7a1a" },
   { id: "4u7EnebtmKWzUH433cf5Qv", title: "Bohemian Rhapsody", artist: "Queen", bpm: 72, bg: "#111111", ink: "#e9d9a8" },
   { id: "5ghIJDpPoe3CfHMGu71E6T", title: "Smells Like Teen Spirit", artist: "Nirvana", bpm: 117, bg: "#1f7ed1", ink: "#ffffff" },
+  // title/artist left empty: filled in from Spotify (title) and LRCLIB (artist) when the page loads
+  { id: "4LfCY65LvojKjWEnU7fNN4", title: "", artist: "", bpm: 120, bg: "#f2c6d6", ink: "#1a1a2e", video: "/stipple/video/song6.mp4" },
 ];
 
 // ---------- cover art (Spotify oEmbed) ----------
-const covers = {};
-export const cover = (id) => covers[id] ??= fetch(`https://open.spotify.com/oembed?url=https://open.spotify.com/track/${id}`)
-  .then((r) => (r.ok ? r.json() : null)).then((j) => j?.thumbnail_url || "").catch(() => "");
+const metas = {};
+export const meta = (id) => metas[id] ??= fetch(`https://open.spotify.com/oembed?url=https://open.spotify.com/track/${id}`)
+  .then((r) => (r.ok ? r.json() : null)).then((j) => ({ title: j?.title || "", art: j?.thumbnail_url || "" })).catch(() => ({ title: "", art: "" }));
+export const cover = (id) => meta(id).then((m) => m.art);
 
 // ---------- lyrics ----------
 const parseLrc = (lrc) => lrc.split("\n").map((l) => {
@@ -23,10 +26,12 @@ const parseLrc = (lrc) => lrc.split("\n").map((l) => {
 }).filter((l) => l && l.text);
 const clean = (s) => s.replace(/[()[\]"“”¿?¡!.,;:]/g, "").replace(/\s+/g, " ").trim();
 const lyricsCache = {};
-export const lyrics = (song) => lyricsCache[song.id] ??= fetch(`https://lrclib.net/api/search?${new URLSearchParams({ track_name: song.title, artist_name: song.artist })}`)
+export const lyrics = (song) => lyricsCache[song.id] ??= (song.title ? Promise.resolve(song.title) : meta(song.id).then((m) => m.title))
+  .then((title) => fetch(`https://lrclib.net/api/search?${new URLSearchParams(song.artist ? { track_name: title, artist_name: song.artist } : { q: title })}`))
   .then((r) => (r.ok ? r.json() : [])).then((list) => {
     const hit = list.find((x) => x.syncedLyrics) || list.find((x) => x.plainLyrics);
     if (!hit) return null;
+    if (!song.artist) song.artist = hit.artistName || "";
     if (hit.syncedLyrics) return { synced: true, duration: hit.duration * 1000, lines: parseLrc(hit.syncedLyrics).map((l) => ({ ...l, text: clean(l.text) })).filter((l) => l.text) };
     return { synced: false, lines: hit.plainLyrics.split("\n").map(clean).filter(Boolean).map((text) => ({ t: 0, text })) };
   }).catch(() => null);
