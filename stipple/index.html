@@ -6,23 +6,27 @@
 <title>Stipple Flow</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;800&display=swap">
 <link rel="stylesheet" href="/src/stipple/style.css">
 </head>
 <body>
 <main class="stage" id="stage">
   <canvas id="sf" aria-label="Stipple Flow animation"></canvas>
 </main>
-<div class="np">
-  <div class="mini" id="mini" role="button" tabindex="0">
+<aside class="side" id="side">
+  <h1 class="k-title" id="kTitle" aria-label="Karaoke"></h1>
+  <p class="k-sub">Select your songs</p>
+  <ol class="k-list" id="kList"></ol>
+  <div class="mini" id="mini" role="button" tabindex="0" hidden>
     <div class="mini-art"></div>
     <div class="mini-text">
-      <span class="mini-title">Conectar Spotify</span>
-      <span class="mini-artist">Inicia sesión para escuchar</span>
+      <span class="mini-title"></span>
+      <span class="mini-artist"></span>
     </div>
-    <button class="mini-play" type="button" aria-label="Play" hidden></button>
+    <button class="mini-play" type="button" aria-label="Play"></button>
   </div>
-</div>
+</aside>
+<div class="np"></div>
 <button class="knob" id="knob" aria-expanded="false" aria-controls="panel">EDIT</button>
 <form class="panel" id="panel" hidden>
   <label><span>Text</span><input name="text" maxlength="24"></label>
@@ -33,7 +37,6 @@
   <label><span>Flow</span><input name="flow" type="range" min="0" max="3" step="0.05"></label>
   <label><span>Grain</span><input name="grain" type="range" min="0.3" max="2" step="0.05"></label>
   <label><span>Blur</span><input name="blur" type="range" min="0" max="2" step="0.05"></label>
-  <label><span>Spotify Client ID</span><input name="spotifyClient" placeholder="pega tu Client ID" autocomplete="off" spellcheck="false"></label>
   <p class="credit">Scene: <a href="https://swishy.ai/templates/stipple-flow-copy" target="_blank" rel="noopener">Stipple Flow, made with Swishy</a></p>
 </form>
 <script type="module" src="/src/stipple/main.js"></script>

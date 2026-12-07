@@ -2,13 +2,14 @@
 // Swishy Template Licence v1: free for commercial use in your own products; not for resale as a template.
 // Ported to plain WebGL2: the GLSL `render()` below is the scene's own shader, unchanged; this file supplies
 // the uniforms, the scrolling-letters texture and the 30fps / 240-frame loop the Swishy runtime would.
-export const DEFAULTS = { flow: 1, speed: 0.8, backgroundColor: "#1db954", text: "spotify", ink: "#000000", perLine: 4, grain: 1, blur: 1, size: 1, cycles: 1, fontFamily: "Montserrat" };
+export const DEFAULTS = { flow: 1, speed: 0.8, backgroundColor: "#1db954", text: "spotify", ink: "#000000", perLine: 4, grain: 1, blur: 1, size: 1, cycles: 1, shift: 0, fontFamily: "Montserrat" };
+// shift: 0 = letters on the right (original), 1 = centred.  clock(): optional song clock, see below
 
 const SCENE_GLSL = `vec2 scr(vec2 uv) { vec2 p = (uv - 0.5) * vec2(u.iResolution.z, 1.0); return vec2(p.x, -p.y) / u.view.x; }
 vec4 render(vec2 uv) {
   vec2 px = uv * u.iResolution.xy;
   float wave = 0.12 * sin(u.iTime.y + uv.y * 3.0);
-  float focus = smoothstep(0.3, 0.85, uv.x + wave);
+  float focus = smoothstep(0.3, 0.85, uv.x + wave + u.view.y * 0.22);
   float rad = (mix(0.055, 0.014, focus) + u.fx.x * 0.02) * u.fx.y;
   vec2 asp = vec2(1.0 / u.iResolution.z, 1.0);
   float s = 0.0;
@@ -86,11 +87,11 @@ export function stippleFlow(canvas, params = {}) {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
   let texKey = "";
-  const drawText = (src, step, per, font) => {
+  const drawText = (src, step, per, font, shift) => {
     const L = src.length; tc.width = TW; tc.height = TH; ctx.clearRect(0, 0, TW, TH); ctx.fillStyle = "#ffffff";
     // 16:9 keeps the scene's own size (TH / 3.6); a taller screen caps it so a row of letters still fits
     const fs = Math.min(TH / 3.6, (TW * 1.05) / (per * 0.8 + 0.2)), rows = Math.ceil(TH / (fs * 0.98)) + 1; ctx.font = "800 " + fs + "px " + font; ctx.textBaseline = "alphabetic"; ctx.textAlign = "center";
-    const adv = fs * 0.8, x0 = TW * 1.05 - per * adv;
+    const adv = fs * 0.8, x0 = (TW * 1.05 - per * adv) * (1 - shift) + ((TW - per * adv) / 2) * shift;
     for (let line = 0; line < rows; line++) for (let c = 0; c < per; c++) ctx.fillText(src[(step + line * per + c) % L], x0 + (c + 0.5) * adv, -fs * 0.12 + (line + 0.82) * fs * 0.98);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, tc);
   };
@@ -100,11 +101,15 @@ export function stippleFlow(canvas, params = {}) {
   const draw = () => {
     const W = canvas.width, H = canvas.height, minDim = Math.min(W, H);
     const th = Math.max(1, Math.round((TW * H) / W)); if (th !== TH) { TH = th; texKey = ""; }
-    const cycles = Math.max(1, Math.round(P.cycles)), t = ((frame / DUR) * cycles) % 1;
-    const src = String(P.text || " ").toUpperCase() + " ", L = src.length;
-    const step = Math.floor(t * L) % L, stepT = t * L - Math.floor(t * L), per = Math.max(1, Math.round(P.perLine));
-    const font = P.fontFamily + ", system-ui, sans-serif", key = src + "|" + step + "|" + per + "|" + font + "|" + TH;
-    if (key !== texKey) { texKey = key; drawText(src, step, per, font); }
+    const cycles = Math.max(1, Math.round(P.cycles)), per = Math.max(1, Math.round(P.perLine));
+    let t = ((frame / DUR) * cycles) % 1, src = String(P.text || " ").toUpperCase() + " ", L = src.length;
+    let step = Math.floor(t * L) % L, stepT = t * L - Math.floor(t * L);
+    // song clock: { beats, text, step } -> letters advance and pulse on the beat, the haze loops every 16 beats
+    const c = P.clock && P.clock();
+    if (c) { t = (c.beats / 16) % 1; src = String(c.text || " ").toUpperCase() + " "; L = src.length; step = ((c.step % L) + L) % L; stepT = c.beats - Math.floor(c.beats); }
+    const shift = Math.round(P.shift * 100) / 100;
+    const font = P.fontFamily + ", system-ui, sans-serif", key = src + "|" + step + "|" + per + "|" + font + "|" + TH + "|" + shift;
+    if (key !== texKey) { texKey = key; drawText(src, step, per, font, shift); }
     gl.viewport(0, 0, W, H);
     gl.uniform3f(uRes, W, H, W / H);
     // the runtime passes the loop position (time: t, 0..1) as iTime.x, so the grain re-rolls 30 times a loop,
@@ -113,7 +118,7 @@ export function stippleFlow(canvas, params = {}) {
     // blur is measured against the screen height, so on tall screens shrink it with the letters
     const narrow = Math.min(1, W / H / (16 / 9));
     gl.uniform4f(uFx, Math.exp(-stepT * 7) * 0.8, P.blur * narrow, 1.5 * P.grain * (minDim / 1080), P.flow * (minDim / 1080));
-    gl.uniform4f(uView, P.size, 0, 0, 0);
+    gl.uniform4f(uView, P.size, P.shift, 0, 0);
     gl.uniform4fv(uBg, rgb(P.backgroundColor)); gl.uniform4fv(uInk, rgb(P.ink));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
@@ -124,5 +129,5 @@ export function stippleFlow(canvas, params = {}) {
     draw(); raf = requestAnimationFrame(loop);
   };
   raf = requestAnimationFrame(loop);
-  return { set(next) { Object.assign(P, next); texKey = ""; draw(); }, draw, stop: () => cancelAnimationFrame(raf), get params() { return { ...P }; } };
+  return { set(next) { Object.assign(P, next); texKey = ""; draw(); }, tweak(next) { Object.assign(P, next); }, draw, stop: () => cancelAnimationFrame(raf), get params() { return { ...P }; } };
 }
