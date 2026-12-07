@@ -9,8 +9,8 @@ export const SONGS = [
   { id: "7qiZfU4dY1lWllzX7mPBI3", title: "Shape of You", artist: "Ed Sheeran", bpm: 96, bg: "#4fb7c9", ink: "#ff7a1a" },
   { id: "4u7EnebtmKWzUH433cf5Qv", title: "Bohemian Rhapsody", artist: "Queen", bpm: 72, bg: "#111111", ink: "#e9d9a8" },
   { id: "5ghIJDpPoe3CfHMGu71E6T", title: "Smells Like Teen Spirit", artist: "Nirvana", bpm: 117, bg: "#1f7ed1", ink: "#ffffff" },
-  // fixed: use these colours (taken from the video: ballet pink + near-black) instead of reading the cover
-  { id: "4LfCY65LvojKjWEnU7fNN4", title: "Stupid Song", artist: "Olivia Rodrigo", bpm: 128, bg: "#f6c9d8", ink: "#141218", fixed: true, video: "/stipple/video/song6.mp4" },
+  // fixed colours: ballet pink (video) + the sky blue of the album cover
+  { id: "4LfCY65LvojKjWEnU7fNN4", title: "Stupid Song", artist: "Olivia Rodrigo", bpm: 128, bg: "#f6c9d8", ink: "#5f93bf", fixed: true, video: "/stipple/video/song6.mp4" },
 ];
 
 // ---------- cover art (Spotify oEmbed) ----------
