@@ -2,9 +2,7 @@ import { gsap } from "gsap";
 import { SPECIES } from "./species.js";
 import { LAYOUT } from "./layout.js";
 import { paperTile, stampMask, hookCursor } from "./texture.js";
-import { water } from "./water.js";
 import { tweaks, loadTweaks, snapshot } from "./tweak.js";
-import { PRESETS, PRESET_ORDER, PRESET_LABEL, pageColors, fishColors } from "./presets.js";
 
 const $ = (id) => document.getElementById(id);
 const board = $("board"), wrap = $("pcWrap"), pc = $("pc"), pcFish = $("pcFish");
@@ -14,29 +12,20 @@ const KJ = { tai: "tl", maguro: "tr", sanma: "br", ika: "tr v", tako: "bl v", sa
 const JP = { tai: [62, 8], maguro: [4, 30], sanma: [4, 12], ika: [6, 46], tako: [70, 6], sake: [80, 8], karei: [4, 10], kinme: [70, 10], fugu: [6, 10], iwashi: [80, 10], saba: [6, 10], ankou: [86, 12] };
 // the gyotaku prints are pre-rendered from print.js (seeded, so they never change) into /fish/prints/*.png
 const urls = Object.fromEntries(SPECIES.map((s) => [s.id, `/fish/prints/${s.id}.png`]));
-const WATER = { opacity: 0, speed: 1.1, scale: 0.4, ink: "#ffc2fb" };
+const WATER = {}; // the water-ripple layer was removed; kept empty so old tweak exports still load
 // page + left column (mast). Numbers are px offsets / scale factors, applied as CSS custom properties.
-const PAGE = { paper: "#fffcd1", card: "#ffd6e4", rule: "#fe90f5", ink: "#f392ec",
-  mastBg: "#f592ee", mastA: "#ffffff", mastB: "#0a39ca", mastInk: "#ffffff",
-  titleSize: 1.2, titleX: -8, titleY: 0, badgeSize: 0.68, badgeX: -7, badgeY: 20, infoX: 0, infoY: 0 };
+const PAGE = { paper: "#fffcd1", card: "#f8f5ce", rule: "#dad7b9", ink: "#ef7133",
+  mastBg: "#ef7133", mastA: "#ffffff", mastB: "#0a39ca", mastInk: "#ffffff",
+  titleSize: 1.2, titleX: -8, titleY: -2, badgeSize: 0.68, badgeX: -7, badgeY: 20, infoX: 0, infoY: 0 };
 const defaults = snapshot(SPECIES, LAYOUT, WATER, PAGE);
-const ACTUAL = { colors: fishColors(SPECIES), page: pageColors(PAGE) };
 loadTweaks(SPECIES, LAYOUT, WATER, PAGE);
-// colour presets: the saved tweak colours are the "custom" one
-let CUSTOM = { colors: fishColors(SPECIES), page: pageColors(PAGE) };
-const PKEY = "fishpedia-preset";
-let active = "actual"; try { active = localStorage.getItem(PKEY) || "actual"; } catch {}
-if (!PRESET_ORDER.includes(active)) active = "actual";
-const presetData = (n) => (n === "actual" ? ACTUAL : n === "custom" ? CUSTOM : PRESETS[n]);
-const setColors = (d) => { for (const s of SPECIES) Object.assign(s, d.colors[s.id]); Object.assign(PAGE, d.page); };
-setColors(presetData(active));
 const stylePage = () => {
   const root = document.documentElement.style;
   for (const k in PAGE) root.setProperty("--" + k, PAGE[k]);
   root.setProperty("--hook", hookCursor(PAGE.mastB, SPECIES[0].a));
-  if (waterReady) clipWater();
+  if (paperReady) clipPaper();
 };
-let waterReady = false;
+let paperReady = false;
 stylePage();
 
 document.documentElement.style.setProperty("--speck", `url(${paperTile()})`);
@@ -62,17 +51,12 @@ function styleCell(i) {
 }
 cells.forEach((_, i) => styleCell(i));
 
-/* ---------- water: printed pool-light caustics under everything ---------- */
-const wcv = document.querySelector(".water"), wat = water(wcv, WATER);
-// the water only runs over the board, never over the opaque mast
-function clipWater() {
+// the paper-grain overlay covers the board side only, never the flat mast
+function clipPaper() {
   const m = document.querySelector(".mast").getBoundingClientRect(), tall = innerHeight > innerWidth;
-  const clip = tall ? `inset(${Math.round(m.bottom)}px 0 0 0)` : `inset(0 0 0 ${Math.round(m.right)}px)`;
-  wcv.style.clipPath = clip; document.querySelector(".paper").style.clipPath = clip;
+  document.querySelector(".paper").style.clipPath = tall ? `inset(${Math.round(m.bottom)}px 0 0 0)` : `inset(0 0 0 ${Math.round(m.right)}px)`;
 }
-addEventListener("resize", clipWater); waterReady = true; clipWater();
-const styleWater = () => { wcv.style.opacity = WATER.opacity; wat?.draw(); };
-styleWater();
+addEventListener("resize", clipPaper); paperReady = true; clipPaper();
 
 cells.forEach((c, i) => { const el = c.querySelector(".print"); el.style.setProperty("--m", `url(${urls[SPECIES[i].id]})`); el.classList.add("on"); });
 
@@ -92,7 +76,8 @@ function fill(i) {
   $("pcName").textContent = s.en + "."; $("pcName").style.setProperty("--nl", s.en.length);
   $("pcSci").textContent = s.sci; $("pcNote").textContent = s.note;
   $("pcFacts").innerHTML = [["SIZE", s.size], ["FOUND", s.where], ["DEPTH", s.depth], ["IN SEASON", s.season]].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
-  $("stYen").textContent = "¥" + s.stamp; $("stKj").textContent = s.kanji; $("stFish").style.setProperty("--m", `url(${urls[s.id] || ""})`);
+  $("stYen").textContent = "¥" + s.stamp; $("stKj").textContent = s.kanji; // TODO: swap to the halftoned real photo (/fish/stamps/<id>.png) once those are made
+  $("stPhoto").style.setProperty("--ph", `url(${urls[s.id]})`);
 }
 
 // where the big print sits: half on the card, half breaking out of it (pose per fish in layout.js)
@@ -156,36 +141,5 @@ addEventListener("keydown", (e) => { if (cur < 0) return; if (e.key === "Escape"
 addEventListener("resize", () => { if (cur >= 0) placeFish(cur, null); });
 
 
-/* ---------- preset switcher ---------- */
-const chips = document.createElement("div"); chips.className = "presets"; chips.setAttribute("role", "radiogroup"); chips.setAttribute("aria-label", "Colour preset");
-chips.innerHTML = PRESET_ORDER.map((n) => `<button role="radio" data-p="${n}" title="${PRESET_LABEL[n]}"><i></i><span>${PRESET_LABEL[n]}</span></button>`).join("");
-document.querySelector(".mast").insertBefore(chips, document.querySelector(".colophon"));
-function paintChips() {
-  chips.querySelectorAll("button").forEach((b) => {
-    const d = presetData(b.dataset.p), c = d.colors;
-    b.querySelector("i").style.background = `conic-gradient(${d.page.mastBg} 0 25%, ${c.tai.a} 0 50%, ${d.page.paper} 0 75%, ${c.maguro.a} 0)`;
-    b.setAttribute("aria-checked", b.dataset.p === active);
-  });
-}
-function applyPreset(n) {
-  active = n; try { localStorage.setItem(PKEY, n); } catch {}
-  setColors(presetData(n)); cells.forEach((_, i) => styleCell(i)); stylePage();
-  if (cur >= 0) fill(cur);
-  paintChips(); tw.sync();
-}
-chips.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) applyPreset(b.dataset.p); });
-// editing a colour in the tweak panel always edits "custom" (starting from whatever is showing)
-const onColorEdit = () => {
-  if (active === "custom") return;
-  CUSTOM = { colors: fishColors(SPECIES), page: pageColors(PAGE) }; active = "custom";
-  try { localStorage.setItem(PKEY, active); } catch {}
-  paintChips();
-};
-const persist = (d) => {
-  if (active === "custom") { CUSTOM = { colors: fishColors(SPECIES), page: pageColors(PAGE) }; paintChips(); }
-  d.colors = CUSTOM.colors; Object.assign(d.page, CUSTOM.page); return d;
-};
-
-const tw = tweaks({ onColorEdit, persist, defaults, SPECIES, LAYOUT, WATER, PAGE, stylePage, cells, styleCell, styleWater,
+tweaks({ onColorEdit: () => {}, persist: (d) => d, defaults, SPECIES, LAYOUT, WATER, PAGE, stylePage, cells, styleCell, styleWater: () => {},
   openCard: (i) => open(i), closeCard: () => close(), isOpen: () => cur >= 0, refit: () => cur >= 0 && placeFish(cur, null) });
-paintChips();

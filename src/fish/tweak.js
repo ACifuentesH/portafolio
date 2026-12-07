@@ -1,4 +1,4 @@
-// Temporary design panel: recolour and reposition every fish, tune the water. Saved in localStorage;
+// Temporary design panel: recolour and reposition every fish and the page. Saved in localStorage;
 // "COPY JSON" exports the values so they can be baked into species.js / layout.js. Remove when done.
 const KEY = "fishpedia-tweaks-v1";
 
@@ -46,9 +46,6 @@ export function tweaks({ onColorEdit, persist, defaults, SPECIES, LAYOUT, WATER,
     <fieldset><legend>ON THE POSTCARD</legend>
       ${sl("card.x", "MOVE X", -0.2, 1.2, 0.01)}${sl("card.y", "MOVE Y", -0.2, 1.2, 0.01)}${sl("card.w", "SIZE", 0.15, 1.2, 0.01)}${sl("card.r", "ROTATE", -180, 360, 1)}
       <label class="row"><span>MIRROR</span><input type="checkbox" data-k="card.f"></label></fieldset>
-    <fieldset><legend>WATER</legend>
-      ${sl("w.opacity", "STRENGTH", 0, 1, 0.01)}${sl("w.speed", "SPEED", 0, 1.5, 0.01)}${sl("w.scale", "RIPPLE SIZE", 0.4, 4, 0.01)}
-      <label class="row"><span>INK</span><input type="color" data-k="w.ink"></label></fieldset>
     <footer><button data-a="copy">COPY JSON</button><button data-a="fish">RESET FISH</button><button data-a="all">RESET ALL</button></footer>`;
   document.body.append(btn, p);
   const q = (k) => p.querySelector(`[data-k="${k}"]`);

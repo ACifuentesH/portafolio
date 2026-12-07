@@ -38,7 +38,7 @@
         <circle cx="50" cy="50" r="47"/><text><textPath href="#bdg">TAP A FISH ✳ GET A POSTCARD ✳ </textPath></text></svg>
       <b lang="ja">十二<br>枚</b>
     </div>
-    <div class="colophon"><b>FISHPEDIA</b><span>12 FISHES OF THE JAPANESE MARKET</span><span lang="ja">Tu Nombre 書店</span></div>
+    <div class="colophon"><b>FISHPEDIA</b><span>12 FISHES SENT FROM KYOTO</span><span lang="ja">Tu Nombre 書店</span></div>
   </header>
   <section class="board" id="board" aria-label="Fishes"></section>
 </main>
@@ -56,13 +56,13 @@
     <div class="pc-right">
       <p class="pc-head">POST CARD</p>
       <div class="stamp" id="stamp">
-        <div class="st-in"><i class="st-sun"></i><i class="st-fish" id="stFish"></i>
+        <div class="st-in"><i class="st-photo" id="stPhoto"></i>
           <b class="st-nip">NIPPON</b><b class="st-yen" id="stYen"></b><b class="st-kj" id="stKj" lang="ja"></b></div>
       </div>
       <svg class="postmark" id="postmark" viewBox="0 0 260 120" aria-hidden="true">
         <defs><path id="pmc" d="M60,60 m-40,0 a40,40 0 1,1 80,0 a40,40 0 1,1 -80,0"/></defs>
         <circle cx="60" cy="60" r="52"/><circle cx="60" cy="60" r="31"/>
-        <text class="pm-ring"><textPath href="#pmc">TSUKIJI ✳ TOKYO ✳ 築地 ✳</textPath></text>
+        <text class="pm-ring"><textPath href="#pmc">NISHIKI ✳ KYOTO ✳ 京都 ✳</textPath></text>
         <text class="pm-d" x="60" y="56" id="pmDate"></text><text class="pm-t" x="60" y="72">4.15 AM</text>
         <path d="M118,38 q12,-8 24,0 t24,0 t24,0 t24,0 t24,0 M118,56 q12,-8 24,0 t24,0 t24,0 t24,0 t24,0 M118,74 q12,-8 24,0 t24,0 t24,0 t24,0 t24,0 M118,92 q12,-8 24,0 t24,0 t24,0 t24,0 t24,0"/>
       </svg>
@@ -73,13 +73,12 @@
         <dl class="pc-facts" id="pcFacts"></dl>
         <p class="pc-note" id="pcNote"></p>
       </div>
-      <div class="pc-addr"><span>TO: THE SEA</span><span>TSUKIJI OUTER MARKET</span><span>CHUO CITY, TOKYO, JAPAN</span></div>
+      <div class="pc-addr"><span>FROM: NISHIKI MARKET 錦市場</span><span>NAKAGYO-KU, KYOTO 604-8054</span><span>TO: THE SEA</span></div>
     </div>
   </article>
   <i class="pc-fish" id="pcFish" aria-hidden="true"></i>
   <nav class="pc-nav"><button id="pcPrev">← PREV</button><button id="pcClose">CLOSE ✕</button><button id="pcNext">NEXT →</button></nav>
 </div>
-<canvas class="water" aria-hidden="true"></canvas>
 <div class="paper" aria-hidden="true"></div>
 <script type="module" src="/src/fish/main.js"></script>
 </body>
