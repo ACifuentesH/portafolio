@@ -32,13 +32,19 @@
 <button class="knob" id="knob" aria-expanded="false" aria-controls="panel">EDIT</button>
 <form class="panel" id="panel" hidden>
   <label><span>Text</span><input name="text" maxlength="24"></label>
-  <label><span>Background</span><input name="backgroundColor" type="color"></label>
-  <label><span>Ink</span><input name="ink" type="color"></label>
+  <label><span>Intro background</span><input name="backgroundColor" type="color"></label>
+  <label><span>Intro ink</span><input name="ink" type="color"></label>
   <label><span>Letters per line</span><input name="perLine" type="range" min="2" max="9" step="1"></label>
   <label><span>Speed</span><input name="speed" type="range" min="0.3" max="1.5" step="0.05"></label>
   <label><span>Flow</span><input name="flow" type="range" min="0" max="3" step="0.05"></label>
   <label><span>Grain</span><input name="grain" type="range" min="0.3" max="2" step="0.05"></label>
   <label><span>Blur</span><input name="blur" type="range" min="0" max="2" step="0.05"></label>
+  <fieldset class="songfs">
+    <legend>Song colours · <b id="songName">elige una canción</b></legend>
+    <label><span>Background</span><input id="songBg" type="color" disabled></label>
+    <label><span>Ink</span><input id="songInk" type="color" disabled></label>
+    <div class="songbtns"><button type="button" id="copyColors">COPY JSON</button><button type="button" id="resetColors">RESET</button></div>
+  </fieldset>
   <p class="credit">Scene: <a href="https://swishy.ai/templates/stipple-flow-copy" target="_blank" rel="noopener">Stipple Flow, made with Swishy</a></p>
 </form>
 <script type="module" src="/src/stipple/main.js"></script>

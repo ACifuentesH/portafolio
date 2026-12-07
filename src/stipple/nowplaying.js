@@ -27,6 +27,40 @@ export function karaoke({ sf, params, paint, demo }) {
   const opts = { type: spring, visualDuration: 0.45, bounce: 0.2 };
   let expanded = false, track = null, lyr = null, current = -1, started = false;
 
+  // ---------- per-song colour tweaks (saved in this browser; COPY JSON to bake them in) ----------
+  const TKEY = "karaoke-colors-v1";
+  const saved = (() => { try { return JSON.parse(localStorage.getItem(TKEY) || "{}"); } catch { return {}; } })();
+  const original = Object.fromEntries(SONGS.map((s) => [s.id, { bg: s.bg, ink: s.ink }]));
+  for (const s of SONGS) if (saved[s.id]) Object.assign(s, saved[s.id], { fixed: true });
+  const songBg = document.getElementById("songBg"), songInk = document.getElementById("songInk"), songName = document.getElementById("songName");
+  const syncTweaks = () => {
+    const s = SONGS[current];
+    songBg.disabled = songInk.disabled = !s;
+    if (!s) return;
+    songName.textContent = s.title; songBg.value = s.bg; songInk.value = s.ink;
+  };
+  const applySong = (bg, ink) => {
+    const s = SONGS[current]; if (!s) return;
+    Object.assign(s, { bg, ink, fixed: true });
+    saved[s.id] = { bg, ink }; try { localStorage.setItem(TKEY, JSON.stringify(saved)); } catch {}
+    cancelAnimationFrame(colorAnim);
+    params.backgroundColor = bg; params.ink = ink; sf.tweak({ backgroundColor: bg, ink }); paint();
+    clearTimeout(titleT); titleT = setTimeout(drawTitle, 120);
+  };
+  let titleT = 0;
+  songBg.addEventListener("input", () => applySong(songBg.value, songInk.value));
+  songInk.addEventListener("input", () => applySong(songBg.value, songInk.value));
+  document.getElementById("copyColors").addEventListener("click", (e) => {
+    const out = Object.fromEntries(SONGS.map((s) => [s.title || s.id, { id: s.id, bg: s.bg, ink: s.ink }]));
+    navigator.clipboard?.writeText(JSON.stringify(out, null, 2)).then(() => { e.target.textContent = "COPIED ✓"; setTimeout(() => (e.target.textContent = "COPY JSON"), 1400); });
+  });
+  document.getElementById("resetColors").addEventListener("click", () => {
+    const s = SONGS[current]; if (!s) return;
+    delete saved[s.id]; try { localStorage.setItem(TKEY, JSON.stringify(saved)); } catch {}
+    const o = original[s.id]; applySong(o.bg, o.ink); delete saved[s.id]; try { localStorage.setItem(TKEY, JSON.stringify(saved)); } catch {}
+    syncTweaks();
+  });
+
   // ---------- title ----------
   const titleInk = () => (started ? getComputedStyle(root).getPropertyValue("--accent").trim() || params.ink : params.ink);
   const drawTitle = () => { titleCv.style.backgroundImage = `url("${stippleTitle(titleCv, "KARAOKE", titleInk())}")`; };
@@ -198,7 +232,7 @@ export function karaoke({ sf, params, paint, demo }) {
 
   // ---------- playback ----------
   const onState = (t) => {
-    if (t.index !== current) { current = t.index; onSong(current); }
+    if (t.index !== current) { current = t.index; onSong(current); syncTweaks(); }
     track = t; render();
     if (SONGS[current]?.video) { if (t.playing && video.paused) video.play().catch(() => {}); else if (!t.playing && !video.paused) video.pause(); }
   };

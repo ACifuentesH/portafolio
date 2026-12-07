@@ -4,13 +4,13 @@
 // id = the part after open.spotify.com/track/ · bpm by hand (Spotify no longer shares it with new apps)
 // bg/ink = fallback colours if the cover can't be read
 export const SONGS = [
-  // name comes from Spotify; artist + bpm still to fill in (lyrics are only looked up once the artist is set)
-  { id: "15U5RHzuLMPNFThQqfKL0U", title: "", artist: "", bpm: 0, bg: "#1db954", ink: "#000000" },
-  { id: "5MffAkbuTPBqRdPuPzaEb5", title: "", artist: "", bpm: 0, bg: "#1db954", ink: "#000000" },
-  { id: "4TBHfv2isYco3fNKjQ8oSI", title: "", artist: "", bpm: 0, bg: "#1db954", ink: "#000000" },
-  { id: "0Tz4SUJBcaw7F90HfZXmyy", title: "", artist: "", bpm: 0, bg: "#1db954", ink: "#000000" },
-  // fixed colours: ballet pink (video) + the sky blue of the album cover
-  { id: "4LfCY65LvojKjWEnU7fNN4", title: "Stupid Song", artist: "Olivia Rodrigo", bpm: 128, bg: "#f6c9d8", ink: "#5f93bf", fixed: true, video: "/stipple/video/stupid-song.mp4" },
+  // names/artists/durations from Spotify; bpm measured from each preview; colours picked from each cover
+  { id: "15U5RHzuLMPNFThQqfKL0U", title: "COLMILLO", artist: "Tainy, J Balvin, Young Miko, Jowell & Randy", lyricsArtist: "Tainy", dur: 265999, bpm: 118, bg: "#f2b8c6", ink: "#14181b", fixed: true },
+  { id: "5MffAkbuTPBqRdPuPzaEb5", title: "Prom", artist: "SZA", dur: 196120, bpm: 123, bg: "#6f9440", ink: "#f8f6fa", fixed: true },
+  { id: "4TBHfv2isYco3fNKjQ8oSI", title: "NAN CHUN", artist: "SE SO NEON", dur: 229493, bpm: 96, bg: "#f2c230", ink: "#3b2a14", fixed: true },
+  { id: "0Tz4SUJBcaw7F90HfZXmyy", title: "brand new chanel$", artist: "Slayyyter", dur: 238505, bpm: 123, bg: "#0b0d1a", ink: "#22e3f0", fixed: true },
+  // ballet pink (video) + the sky blue of the album cover
+  { id: "4LfCY65LvojKjWEnU7fNN4", title: "stupid song", artist: "Olivia Rodrigo", dur: 209680, bpm: 128, bg: "#f6c9d8", ink: "#5f93bf", fixed: true, video: "/stipple/video/stupid-song.mp4" },
 ];
 
 // ---------- cover art (Spotify oEmbed) ----------
@@ -30,15 +30,20 @@ const norm = (s) => (s || "").toLowerCase().normalize("NFD").replace(/[^a-z0-9]/
 const getJson = (url) => fetch(url).then((r) => (r.ok ? r.json() : null)).catch(() => null);
 export const lyrics = (song) => lyricsCache[song.id] ??= !song.artist ? Promise.resolve(null) : (song.title ? Promise.resolve(song.title) : meta(song.id).then((m) => m.title))
   .then(async (title) => {
-    const exact = song.artist && await getJson(`https://lrclib.net/api/get?${new URLSearchParams({ track_name: title, artist_name: song.artist })}`);
-    if (exact && (exact.syncedLyrics || exact.plainLyrics)) return [exact];
-    const list = (await getJson(`https://lrclib.net/api/search?${new URLSearchParams({ q: `${title} ${song.artist}`.trim() })}`)) || [];
-    // never take another artist's song with the same name
-    return song.artist ? list.filter((x) => norm(x.artistName).includes(norm(song.artist)) || norm(song.artist).includes(norm(x.artistName))) : list;
+    const artist = song.lyricsArtist || song.artist;
+    const q = { track_name: title, artist_name: artist }; if (song.dur) q.duration = Math.round(song.dur / 1000);
+    const exact = await getJson(`https://lrclib.net/api/get?${new URLSearchParams(q)}`);
+    if (exact?.syncedLyrics) return [exact];
+    const list = (await getJson(`https://lrclib.net/api/search?${new URLSearchParams({ q: `${title} ${artist}` })}`)) || [];
+    // never take another artist's song with the same name; prefer the version whose length matches Spotify's
+    const mine = list.filter((x) => norm(x.artistName).includes(norm(artist)) || norm(artist).includes(norm(x.artistName)));
+    const off = (x) => (song.dur ? Math.abs(x.duration * 1000 - song.dur) : 0);
+    return [...(exact?.plainLyrics ? [exact] : []), ...mine].sort((a, b) => (!!b.syncedLyrics - !!a.syncedLyrics) || off(a) - off(b));
   }).then((list) => {
     const hit = list.find((x) => x.syncedLyrics) || list.find((x) => x.plainLyrics);
     if (!hit) { console.info(`[karaoke] no lyrics on LRCLIB for "${song.title}" – ${song.artist}`); return null; }
-    if (!song.artist) song.artist = hit.artistName || "";
+    // synced lyrics of a different cut (e.g. the music-video version) would be off: show them line by line instead
+    if (hit.syncedLyrics && song.dur && Math.abs(hit.duration * 1000 - song.dur) > 4000) return { synced: false, lines: parseLrc(hit.syncedLyrics).map((l) => ({ t: 0, text: clean(l.text) })).filter((l) => l.text) };
     if (hit.syncedLyrics) return { synced: true, duration: hit.duration * 1000, lines: parseLrc(hit.syncedLyrics).map((l) => ({ ...l, text: clean(l.text) })) };
     return { synced: false, lines: hit.plainLyrics.split("\n").map(clean).filter(Boolean).map((text) => ({ t: 0, text })) };
   }).catch(() => null);

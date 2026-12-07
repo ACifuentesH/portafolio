@@ -32,6 +32,7 @@ document.fonts.load(`800 100px "${params.fontFamily}"`).catch(() => {}).finally(
   for (const el of form.elements) if (el.name) el.value = params[el.name];
   form.addEventListener("input", (e) => {
     const el = e.target;
+    if (!el.name) return; // song colour fields are handled by the karaoke module
     params[el.name] = el.type === "range" ? +el.value : el.value;
     sf.set({ [el.name]: params[el.name] }); paint(); if (el.name === "ink") k.refresh();
   });
