@@ -1,4 +1,6 @@
 import { stippleFlow, DEFAULTS } from "./scene.js";
+import { nowPlaying } from "./nowplaying.js";
+import { clientId, setClientId } from "./spotify.js";
 
 // values can also come from the URL: /stipple/?text=hola&bg=%23ff0000&ink=%23ffffff
 const q = new URLSearchParams(location.search);
@@ -21,9 +23,13 @@ document.fonts.load(`800 100px "${params.fontFamily}"`).catch(() => {}).finally(
   addEventListener("resize", () => { fit(); sf.draw(); });
 
   const form = document.getElementById("panel"), knob = document.getElementById("knob");
-  for (const el of form.elements) if (el.name) el.value = params[el.name];
+  const openPanel = () => { form.hidden = false; knob.setAttribute("aria-expanded", "true"); form.elements.spotifyClient.focus(); };
+  const np = nowPlaying({ onNeedClientId: openPanel, demo: q.has("demo") });
+  for (const el of form.elements) if (el.name) el.value = el.name === "spotifyClient" ? clientId() : params[el.name];
   form.addEventListener("input", (e) => {
-    const el = e.target; params[el.name] = el.type === "range" ? +el.value : el.value;
+    const el = e.target;
+    if (el.name === "spotifyClient") { setClientId(el.value); return np.refresh(); }
+    params[el.name] = el.type === "range" ? +el.value : el.value;
     sf.set({ [el.name]: params[el.name] }); paint();
   });
   form.addEventListener("submit", (e) => e.preventDefault());
