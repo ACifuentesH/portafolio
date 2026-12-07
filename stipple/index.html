@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stipple Flow</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#0b0b0d;color:#f2f2f2;font:13px/1.4 system-ui,sans-serif}
+  /* one screen, no scroll: the 16:9 piece is as large as the window allows and stays centred */
+  .stage{position:fixed;inset:0;display:grid;place-items:center}
+  .frame{width:min(100vw,calc(100vh * 16 / 9));aspect-ratio:16/9}
+  swishy-embed{display:block;width:100%;height:100%}
+  swishy-embed a{color:inherit;opacity:.6}
+</style>
+<script src="https://www.swishy.ai/embed.js" async></script>
+</head>
+<body>
+<main class="stage">
+  <div class="frame">
+    <swishy-embed template="anim-stipple-flow" aspect="16:9">
+      <a href="https://www.swishy.ai/templates/anim-stipple-flow">Made with Swishy</a>
+    </swishy-embed>
+  </div>
+</main>
+</body>
+</html>
