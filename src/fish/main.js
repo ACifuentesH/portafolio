@@ -13,10 +13,14 @@ const KJ = { tai: "tl", maguro: "tr", sanma: "br", ika: "tr v", tako: "bl v", sa
 const JP = { tai: [62, 8], maguro: [4, 30], sanma: [4, 12], ika: [6, 46], tako: [70, 6], sake: [80, 8], karei: [4, 10], kinme: [70, 10], fugu: [6, 10], iwashi: [80, 10], saba: [6, 10], ankou: [86, 12] };
 const urls = {};
 const WATER = { opacity: 0.1, speed: 1.1, scale: 2.74, ink: "#d3cec5" };
-const PAGE = { paper: "#f4efe3", card: "#f1ebdd", rule: "#b8c3d6", ink: "#1b1b1f" };
+// page + left column (mast). Numbers are px offsets / scale factors, applied as CSS custom properties.
+const PAGE = { paper: "#fffcd6", card: "#fde2fb", rule: "#fe90f5", ink: "#f392ec",
+  mastBg: "#f2b3c6", mastA: "#1f3cff", mastB: "#ff3b2f", mastInk: "#2a1a2a",
+  titleSize: 1, titleX: 0, titleY: 0, badgeSize: 1, badgeX: 0, badgeY: 0, infoX: 0, infoY: 0 };
 const defaults = snapshot(SPECIES, LAYOUT, WATER, PAGE);
 loadTweaks(SPECIES, LAYOUT, WATER, PAGE);
-const stylePage = () => { for (const k in PAGE) document.documentElement.style.setProperty("--" + k, PAGE[k]); };
+const stylePage = () => { for (const k in PAGE) document.documentElement.style.setProperty("--" + k, PAGE[k]); if (waterReady) clipWater(); };
+let waterReady = false;
 stylePage();
 
 /* ---------- board ---------- */
@@ -41,6 +45,12 @@ cells.forEach((_, i) => styleCell(i));
 
 /* ---------- water: printed pool-light caustics under everything ---------- */
 const wcv = document.querySelector(".water"), wat = water(wcv, WATER);
+// the water only runs over the board, never over the opaque mast
+function clipWater() {
+  const m = document.querySelector(".mast").getBoundingClientRect(), tall = innerHeight > innerWidth;
+  wcv.style.clipPath = tall ? `inset(${Math.round(m.bottom)}px 0 0 0)` : `inset(0 0 0 ${Math.round(m.right)}px)`;
+}
+addEventListener("resize", clipWater); waterReady = true; clipWater();
 const styleWater = () => { wcv.style.opacity = WATER.opacity; wat?.draw(); };
 styleWater();
 

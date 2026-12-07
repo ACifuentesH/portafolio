@@ -8,24 +8,29 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 button:focus-visible{outline:2px solid var(--pink);outline-offset:3px}
 
 /* ---------- the book: title column + board ---------- */
-.book{position:fixed;inset:0;display:grid;grid-template-columns:clamp(150px,15vw,250px) 1fr;padding:clamp(10px,2vh,24px) clamp(12px,1.6vw,28px);gap:clamp(10px,1.4vw,24px)}
-.mast{position:relative;display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--rule);padding-right:clamp(10px,1.2vw,20px)}
-.kicker{font-size:11px;letter-spacing:.08em;color:var(--blue);display:flex;align-items:center;gap:8px;white-space:nowrap}
-.kicker::after{content:"";flex:1;height:1px;background:var(--blue);opacity:.5}
+.book{--pv:clamp(10px,2vh,24px);--ph:clamp(12px,1.6vw,28px);position:fixed;inset:0;display:grid;grid-template-columns:clamp(170px,17vw,280px) 1fr;padding:var(--pv) var(--ph);gap:clamp(10px,1.4vw,24px)}
+/* the mast: an opaque, flat pink column bled to the screen edge, separate from the stamped board */
+.mast{position:relative;display:flex;flex-direction:column;min-height:0;background:var(--mastBg);color:var(--mastInk);
+  margin:calc(-1 * var(--pv)) 0 calc(-1 * var(--pv)) calc(-1 * var(--ph));padding:var(--pv) clamp(12px,1.3vw,22px) var(--pv) var(--ph)}
+.mast .title-wrap{translate:calc(var(--titleX) * 1px) calc(var(--titleY) * 1px);scale:var(--titleSize);transform-origin:50% 0}
+.mast .badge{translate:calc(var(--badgeX) * 1px) calc(var(--badgeY) * 1px);scale:var(--badgeSize)}
+.mast .colophon{translate:calc(var(--infoX) * 1px) calc(var(--infoY) * 1px)}
+.kicker{font-size:11px;letter-spacing:.08em;color:var(--mastA);display:flex;align-items:center;gap:8px;white-space:nowrap}
+.kicker::after{content:"";flex:1;height:1px;background:var(--mastA);opacity:.5}
 .title-wrap{flex:1;min-height:0;display:flex;flex-direction:row-reverse;justify-content:center;gap:4px;padding-top:2vh}
-.sub{writing-mode:vertical-rl;font:700 clamp(14px,2.2vh,22px)/1 var(--min);color:var(--pink);letter-spacing:.12em;padding-top:1vh}
+.sub{writing-mode:vertical-rl;font:700 clamp(14px,2.2vh,22px)/1 var(--min);color:var(--mastB);letter-spacing:.12em;padding-top:1vh}
 .title{position:relative;writing-mode:vertical-rl;font:800 clamp(56px,min(12.5vh,7.4vw),150px)/1 var(--min);letter-spacing:.02em}
-.title .t-a{color:var(--blue);mix-blend-mode:multiply}
-.title .t-b{position:absolute;inset:0;color:var(--pink);mix-blend-mode:multiply;transform:translate(4px,5px);opacity:.85}
+.title .t-a{color:var(--mastA);mix-blend-mode:multiply}
+.title .t-b{position:absolute;inset:0;color:var(--mastB);mix-blend-mode:multiply;transform:translate(4px,5px);opacity:.85}
 .by{writing-mode:vertical-rl;font:500 13px/1 var(--goth);align-self:flex-end;letter-spacing:.2em}
-.badge{position:relative;width:clamp(84px,9vw,118px);aspect-ratio:1;margin:1.5vh auto;color:var(--pink)}
+.badge{position:relative;width:clamp(120px,13vw,200px);aspect-ratio:1;margin:1.5vh auto;color:var(--mastB);container-type:inline-size}
 .badge svg{width:100%;height:100%;animation:spin 18s linear infinite}
 .badge circle{fill:none;stroke:currentColor;stroke-width:1.2}
 .badge text{font:9.4px var(--stamp);fill:currentColor;letter-spacing:.06em}
-.badge b{position:absolute;inset:0;display:grid;place-items:center;text-align:center;font:800 clamp(16px,1.8vw,22px)/1.05 var(--min);color:var(--blue)}
+.badge b{position:absolute;inset:0;display:grid;place-items:center;text-align:center;font:800 19cqw/1.05 var(--min);color:var(--mastA)}
 @keyframes spin{to{transform:rotate(360deg)}}
 .colophon{display:grid;gap:4px;font-size:10px;letter-spacing:.06em}
-.colophon b{font-weight:400;font-size:clamp(16px,1.5vw,22px);color:var(--blue)}
+.colophon b{font-weight:400;font-size:clamp(16px,1.5vw,22px);color:var(--mastA)}
 .colophon span:last-child{font:700 13px var(--min);margin-top:4px}
 
 .board{display:grid;gap:1px;background:var(--rule);border:1px solid var(--rule);min-height:0;
@@ -127,12 +132,12 @@ button:focus-visible{outline:2px solid var(--pink);outline-offset:3px}
 /* ---------- tall screens: title on top, board below; postcard turns portrait ---------- */
 @media (max-aspect-ratio:1/1){
   .book{grid-template-columns:1fr;grid-template-rows:auto 1fr}
-  .mast{border-right:0;border-bottom:1px solid var(--rule);padding:0 0 8px;flex-direction:row;align-items:center;gap:12px}
+  .mast{margin:calc(-1 * var(--pv)) calc(-1 * var(--ph)) 0;padding:var(--pv) var(--ph) 10px;flex-direction:row;align-items:center;gap:12px}
   .kicker,.colophon span:not(:first-of-type){display:none}
   .title-wrap{flex:0 0 auto;padding:0}
   .sub,.by{display:none}
   .title{writing-mode:horizontal-tb;font-size:clamp(38px,11vw,70px)}
-  .badge{width:64px;margin:0 0 0 auto}
+  .badge{width:76px;margin:0 0 0 auto}
   .colophon{order:3}
   .board{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(5,minmax(0,1fr));
     grid-template-areas:"maguro maguro maguro tako" "tai tai ika tako" "sanma sanma ika sake" "karei saba saba sake" "fugu iwashi kinme ankou"}

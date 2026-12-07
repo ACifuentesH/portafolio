@@ -29,6 +29,14 @@ export function tweaks({ defaults, SPECIES, LAYOUT, WATER, PAGE, stylePage, cell
       <label class="row"><span>POSTCARD</span><input type="color" data-k="pg.card"></label>
       <label class="row"><span>GRID LINES</span><input type="color" data-k="pg.rule"></label>
       <label class="row"><span>TEXT</span><input type="color" data-k="pg.ink"></label></fieldset>
+    <fieldset><legend>LEFT COLUMN</legend>
+      <label class="row"><span>BACKGROUND</span><input type="color" data-k="pg.mastBg"></label>
+      <label class="row"><span>TITLE INK</span><input type="color" data-k="pg.mastA"></label>
+      <label class="row"><span>OFFSET INK</span><input type="color" data-k="pg.mastB"></label>
+      <label class="row"><span>SMALL TEXT</span><input type="color" data-k="pg.mastInk"></label>
+      ${sl("pg.titleSize", "TITLE SIZE", 0.5, 1.6, 0.01)}${sl("pg.titleX", "TITLE X", -150, 150, 1)}${sl("pg.titleY", "TITLE Y", -150, 300, 1)}
+      ${sl("pg.badgeSize", "CIRCLE SIZE", 0.5, 2, 0.01)}${sl("pg.badgeX", "CIRCLE X", -150, 150, 1)}${sl("pg.badgeY", "CIRCLE Y", -300, 150, 1)}
+      ${sl("pg.infoX", "INFO X", -150, 150, 1)}${sl("pg.infoY", "INFO Y", -300, 100, 1)}</fieldset>
     <fieldset><legend>COLOURS</legend>
       <label class="row"><span>FISH INK</span><input type="color" data-k="a"></label>
       <label class="row"><span>KANJI INK</span><input type="color" data-k="b"></label></fieldset>
