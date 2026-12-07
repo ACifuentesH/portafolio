@@ -2,7 +2,7 @@
 // Swishy Template Licence v1: free for commercial use in your own products; not for resale as a template.
 // Ported to plain WebGL2: the GLSL `render()` below is the scene's own shader, unchanged; this file supplies
 // the uniforms, the scrolling-letters texture and the 30fps / 240-frame loop the Swishy runtime would.
-export const DEFAULTS = { backgroundColor: "#1db954", text: "spotify", ink: "#000000", perLine: 4, grain: 1, blur: 1, size: 1, cycles: 1, fontFamily: "Montserrat" };
+export const DEFAULTS = { speed: 0.8, backgroundColor: "#1db954", text: "spotify", ink: "#000000", perLine: 4, grain: 1, blur: 1, size: 1, cycles: 1, fontFamily: "Montserrat" };
 
 const SCENE_GLSL = `vec2 scr(vec2 uv) { vec2 p = (uv - 0.5) * vec2(u.iResolution.z, 1.0); return vec2(p.x, -p.y) / u.view.x; }
 vec4 render(vec2 uv) {
@@ -99,7 +99,9 @@ export function stippleFlow(canvas, params = {}) {
     if (key !== texKey) { texKey = key; drawText(src, step, per, font); }
     gl.viewport(0, 0, W, H);
     gl.uniform3f(uRes, W, H, W / H);
-    gl.uniform2f(uTime, frame / FPS, t * Math.PI * 2);
+    // the runtime passes the loop position (time: t, 0..1) as iTime.x, so the grain re-rolls 30 times a loop,
+    // in step with the letters; iTime.y is the same position as an angle for the looping haze
+    gl.uniform2f(uTime, t, t * Math.PI * 2);
     gl.uniform4f(uFx, Math.exp(-stepT * 7) * 0.8, P.blur, 1.5 * P.grain * (minDim / 1080), 0);
     gl.uniform4f(uView, P.size, 0, 0, 0);
     gl.uniform4fv(uBg, rgb(P.backgroundColor)); gl.uniform4fv(uInk, rgb(P.ink));
@@ -107,7 +109,8 @@ export function stippleFlow(canvas, params = {}) {
   };
   const loop = (now) => {
     acc += Math.min(0.25, (now - last) / 1000); last = now;
-    while (acc >= 1 / FPS) { acc -= 1 / FPS; frame = (frame + 1) % DUR; }
+    const tick = 1 / (FPS * Math.max(0.05, P.speed));
+    while (acc >= tick) { acc -= tick; frame = (frame + 1) % DUR; }
     draw(); raf = requestAnimationFrame(loop);
   };
   raf = requestAnimationFrame(loop);
