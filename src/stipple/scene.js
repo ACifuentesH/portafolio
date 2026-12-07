@@ -2,7 +2,7 @@
 // Swishy Template Licence v1: free for commercial use in your own products; not for resale as a template.
 // Ported to plain WebGL2: the GLSL `render()` below is the scene's own shader, unchanged; this file supplies
 // the uniforms, the scrolling-letters texture and the 30fps / 240-frame loop the Swishy runtime would.
-export const DEFAULTS = { speed: 0.8, backgroundColor: "#1db954", text: "spotify", ink: "#000000", perLine: 4, grain: 1, blur: 1, size: 1, cycles: 1, fontFamily: "Montserrat" };
+export const DEFAULTS = { flow: 1, speed: 0.8, backgroundColor: "#1db954", text: "spotify", ink: "#000000", perLine: 4, grain: 1, blur: 1, size: 1, cycles: 1, fontFamily: "Montserrat" };
 
 const SCENE_GLSL = `vec2 scr(vec2 uv) { vec2 p = (uv - 0.5) * vec2(u.iResolution.z, 1.0); return vec2(p.x, -p.y) / u.view.x; }
 vec4 render(vec2 uv) {
@@ -26,15 +26,20 @@ vec4 render(vec2 uv) {
   vec2 fl = vec2(cos(u.iTime.y), sin(u.iTime.y)) * 0.4;
   float haze = 0.5 + 0.5 * simplex2(uv * vec2(3.0, 2.0) + fl);
   float lum = s * 0.9 + halo * 0.45 + haze * 0.14 * (1.0 - focus * 0.4);
-  float slot = floor(u.iTime.x * 30.0);
-  float th = hash21(floor(px / max(1.0, u.fx.z)) + slot * 17.13);
+  // flowing grain: instead of re-rolling every step, the dot field drifts on a slow looping current
+  // and is gently warped by noise, so the stipple streams instead of flickering
+  float cell = max(1.0, u.fx.z);
+  vec2 drift = vec2(cos(u.iTime.y), sin(u.iTime.y * 2.0) * 0.5) * 60.0 * u.fx.w;
+  vec2 warp = vec2(simplex2(uv * 2.2 + fl), simplex2(uv * 2.2 - fl + 7.3)) * 14.0 * u.fx.w;
+  float th = hash21(floor((px + drift + warp) / cell));
   float v = smoothstep(th - 0.1, th + 0.1, lum * 1.12);
   vec3 col = mix(u.bg.rgb, u.ink.rgb, v);
   return vec4(col, 1.0);
 }`;
 
 // the runtime's "hash" and "simplex2" includes (standard versions)
-const INCLUDES = `float hash21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+// hash: a well-mixed one (the simple version left vertical streaks in the grain)
+const INCLUDES = `float hash21(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 vec3 _perm(vec3 x){ return mod(((x * 34.0) + 1.0) * x, 289.0); }
 float simplex2(vec2 v){
   const vec4 C = vec4(0.211324865405187, 0.366025403784439, -0.577350269189626, 0.024390243902439);
@@ -107,7 +112,7 @@ export function stippleFlow(canvas, params = {}) {
     gl.uniform2f(uTime, t, t * Math.PI * 2);
     // blur is measured against the screen height, so on tall screens shrink it with the letters
     const narrow = Math.min(1, W / H / (16 / 9));
-    gl.uniform4f(uFx, Math.exp(-stepT * 7) * 0.8, P.blur * narrow, 1.5 * P.grain * (minDim / 1080), 0);
+    gl.uniform4f(uFx, Math.exp(-stepT * 7) * 0.8, P.blur * narrow, 1.5 * P.grain * (minDim / 1080), P.flow * (minDim / 1080));
     gl.uniform4f(uView, P.size, 0, 0, 0);
     gl.uniform4fv(uBg, rgb(P.backgroundColor)); gl.uniform4fv(uInk, rgb(P.ink));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
