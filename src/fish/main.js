@@ -12,11 +12,11 @@ const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const KJ = { tai: "tl", maguro: "tr", sanma: "br", ika: "tr v", tako: "bl v", sake: "bl v", karei: "tr", kinme: "tl v", fugu: "br", iwashi: "tl", saba: "tr", ankou: "tl" };
 const JP = { tai: [62, 8], maguro: [4, 30], sanma: [4, 12], ika: [6, 46], tako: [70, 6], sake: [80, 8], karei: [4, 10], kinme: [70, 10], fugu: [6, 10], iwashi: [80, 10], saba: [6, 10], ankou: [86, 12] };
 const urls = {};
-const WATER = { opacity: 0.1, speed: 1.1, scale: 2.74, ink: "#d3cec5" };
+const WATER = { opacity: 0, speed: 1.1, scale: 0.4, ink: "#ffc2fb" };
 // page + left column (mast). Numbers are px offsets / scale factors, applied as CSS custom properties.
-const PAGE = { paper: "#fffcd6", card: "#fde2fb", rule: "#fe90f5", ink: "#f392ec",
-  mastBg: "#f2b3c6", mastA: "#1f3cff", mastB: "#ff3b2f", mastInk: "#2a1a2a",
-  titleSize: 1, titleX: 0, titleY: 0, badgeSize: 1, badgeX: 0, badgeY: 0, infoX: 0, infoY: 0 };
+const PAGE = { paper: "#fffcd1", card: "#ffd6e4", rule: "#fe90f5", ink: "#f392ec",
+  mastBg: "#f592ee", mastA: "#ffffff", mastB: "#0a39ca", mastInk: "#ffffff",
+  titleSize: 1.2, titleX: -8, titleY: 0, badgeSize: 0.68, badgeX: -7, badgeY: 20, infoX: 0, infoY: 0 };
 const defaults = snapshot(SPECIES, LAYOUT, WATER, PAGE);
 loadTweaks(SPECIES, LAYOUT, WATER, PAGE);
 const stylePage = () => { for (const k in PAGE) document.documentElement.style.setProperty("--" + k, PAGE[k]); if (waterReady) clipWater(); };
