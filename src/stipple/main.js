@@ -8,9 +8,10 @@ if (q.get("bg")) params.backgroundColor = q.get("bg");
 if (q.get("ink")) params.ink = q.get("ink");
 
 const canvas = document.getElementById("sf");
-const fit = () => { // render at the size it is shown (capped), like the player's "contain" mode
+const fit = () => { // render at the size it is shown (capped), like the player's "fill" mode
   const r = canvas.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
-  canvas.width = Math.min(1920, Math.round(r.width * dpr)); canvas.height = Math.round(canvas.width * 9 / 16);
+  const k = Math.min(dpr, 2200 / Math.max(r.width, r.height)); // cap the pixel count on big screens
+  canvas.width = Math.round(r.width * k); canvas.height = Math.round(r.height * k);
 };
 const paint = () => { document.documentElement.style.setProperty("--bg", params.backgroundColor); document.documentElement.style.setProperty("--ink", params.ink); };
 fit(); paint();

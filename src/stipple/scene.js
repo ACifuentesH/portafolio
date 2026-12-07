@@ -74,17 +74,19 @@ export function stippleFlow(canvas, params = {}) {
   gl.uniform1i(U("iChannel0"), 0);
 
   // the letters texture: a 960x540 block of the text, `perLine` letters a row, shifted one letter per step
-  const TW = 960, TH = 540, tc = document.createElement("canvas"); tc.width = TW; tc.height = TH; const ctx = tc.getContext("2d");
+  // it follows the screen's shape (960 wide, height to match) so letters never stretch on a non-16:9 screen
+  let TW = 960, TH = 540; const tc = document.createElement("canvas"), ctx = tc.getContext("2d");
   const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
   let texKey = "";
   const drawText = (src, step, per, font) => {
-    const L = src.length; ctx.clearRect(0, 0, TW, TH); ctx.fillStyle = "#ffffff";
-    const fs = TH / 3.6; ctx.font = "800 " + fs + "px " + font; ctx.textBaseline = "alphabetic"; ctx.textAlign = "center";
+    const L = src.length; tc.width = TW; tc.height = TH; ctx.clearRect(0, 0, TW, TH); ctx.fillStyle = "#ffffff";
+    // 16:9 keeps the scene's own size (TH / 3.6); a taller screen caps it so a row of letters still fits
+    const fs = Math.min(TH / 3.6, (TW * 1.05) / (per * 0.8 + 0.2)), rows = Math.ceil(TH / (fs * 0.98)) + 1; ctx.font = "800 " + fs + "px " + font; ctx.textBaseline = "alphabetic"; ctx.textAlign = "center";
     const adv = fs * 0.8, x0 = TW * 1.05 - per * adv;
-    for (let line = 0; line < 6; line++) for (let c = 0; c < per; c++) ctx.fillText(src[(step + line * per + c) % L], x0 + (c + 0.5) * adv, -fs * 0.12 + (line + 0.82) * fs * 0.98);
+    for (let line = 0; line < rows; line++) for (let c = 0; c < per; c++) ctx.fillText(src[(step + line * per + c) % L], x0 + (c + 0.5) * adv, -fs * 0.12 + (line + 0.82) * fs * 0.98);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, tc);
   };
 
@@ -92,17 +94,20 @@ export function stippleFlow(canvas, params = {}) {
   let frame = 0, last = performance.now(), acc = 0, raf = 0;
   const draw = () => {
     const W = canvas.width, H = canvas.height, minDim = Math.min(W, H);
+    const th = Math.max(1, Math.round((TW * H) / W)); if (th !== TH) { TH = th; texKey = ""; }
     const cycles = Math.max(1, Math.round(P.cycles)), t = ((frame / DUR) * cycles) % 1;
     const src = String(P.text || " ").toUpperCase() + " ", L = src.length;
     const step = Math.floor(t * L) % L, stepT = t * L - Math.floor(t * L), per = Math.max(1, Math.round(P.perLine));
-    const font = P.fontFamily + ", system-ui, sans-serif", key = src + "|" + step + "|" + per + "|" + font;
+    const font = P.fontFamily + ", system-ui, sans-serif", key = src + "|" + step + "|" + per + "|" + font + "|" + TH;
     if (key !== texKey) { texKey = key; drawText(src, step, per, font); }
     gl.viewport(0, 0, W, H);
     gl.uniform3f(uRes, W, H, W / H);
     // the runtime passes the loop position (time: t, 0..1) as iTime.x, so the grain re-rolls 30 times a loop,
     // in step with the letters; iTime.y is the same position as an angle for the looping haze
     gl.uniform2f(uTime, t, t * Math.PI * 2);
-    gl.uniform4f(uFx, Math.exp(-stepT * 7) * 0.8, P.blur, 1.5 * P.grain * (minDim / 1080), 0);
+    // blur is measured against the screen height, so on tall screens shrink it with the letters
+    const narrow = Math.min(1, W / H / (16 / 9));
+    gl.uniform4f(uFx, Math.exp(-stepT * 7) * 0.8, P.blur * narrow, 1.5 * P.grain * (minDim / 1080), 0);
     gl.uniform4f(uView, P.size, 0, 0, 0);
     gl.uniform4fv(uBg, rgb(P.backgroundColor)); gl.uniform4fv(uInk, rgb(P.ink));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
