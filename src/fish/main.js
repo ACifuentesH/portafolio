@@ -80,7 +80,7 @@ function fill(i) {
   $("stYen").textContent = "¥" + s.stamp; $("stKj").textContent = s.kanji; // real photos screened to halftone live in /fish/stamps; fish without one yet show their print
   const real = STAMP_PHOTOS.has(s.id);
   $("stPhoto").classList.toggle("real", real);
-  $("stPhoto").style.setProperty("--ph", `url(${real ? `/fish/stamps/${s.id}.png` : urls[s.id]})`);
+  $("stPhoto").style.setProperty("--ph", `url(${real ? `/fish/stamps/${s.id}.jpg` : urls[s.id]})`);
 }
 
 // where the big print sits: half on the card, half breaking out of it (pose per fish in layout.js)
