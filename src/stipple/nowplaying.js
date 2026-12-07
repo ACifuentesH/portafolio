@@ -28,7 +28,8 @@ export function karaoke({ sf, params, paint, demo }) {
   let expanded = false, track = null, lyr = null, current = -1, started = false;
 
   // ---------- title ----------
-  const drawTitle = () => { titleCv.style.backgroundImage = `url("${stippleTitle(titleCv, "KARAOKE", params.ink)}")`; };
+  const titleInk = () => (started ? getComputedStyle(root).getPropertyValue("--accent").trim() || params.ink : params.ink);
+  const drawTitle = () => { titleCv.style.backgroundImage = `url("${stippleTitle(titleCv, "KARAOKE", titleInk())}")`; };
   drawTitle();
   addEventListener("resize", drawTitle);
 
@@ -101,7 +102,8 @@ export function karaoke({ sf, params, paint, demo }) {
     const song = SONGS[i];
     lyr = null; setVideo(song);
     lyrics(song).then((l) => { if (current === i) lyr = l; });
-    const pal = await palette(await cover(song.id), { bg: song.bg, ink: song.ink });
+    const fallback = { bg: song.bg, ink: song.ink };
+    const pal = song.fixed ? fallback : await palette(await cover(song.id), fallback);
     if (current === i) glide(pal);
   };
 
@@ -190,7 +192,7 @@ export function karaoke({ sf, params, paint, demo }) {
     else ctl[what](arg);
   };
   const choose = (i) => {
-    if (!started) { started = true; side.classList.add("playing"); mini.hidden = false; slide(0.6); }
+    if (!started) { started = true; side.classList.add("playing"); mini.hidden = false; slide(0.6); drawTitle(); }
     if (i === current && track) return act("toggle");
     ctl.playAt(i);
   };

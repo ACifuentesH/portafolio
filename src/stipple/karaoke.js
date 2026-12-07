@@ -9,8 +9,8 @@ export const SONGS = [
   { id: "7qiZfU4dY1lWllzX7mPBI3", title: "Shape of You", artist: "Ed Sheeran", bpm: 96, bg: "#4fb7c9", ink: "#ff7a1a" },
   { id: "4u7EnebtmKWzUH433cf5Qv", title: "Bohemian Rhapsody", artist: "Queen", bpm: 72, bg: "#111111", ink: "#e9d9a8" },
   { id: "5ghIJDpPoe3CfHMGu71E6T", title: "Smells Like Teen Spirit", artist: "Nirvana", bpm: 117, bg: "#1f7ed1", ink: "#ffffff" },
-  // title/artist left empty: filled in from Spotify (title) and LRCLIB (artist) when the page loads
-  { id: "4LfCY65LvojKjWEnU7fNN4", title: "", artist: "", bpm: 120, bg: "#f2c6d6", ink: "#1a1a2e", video: "/stipple/video/song6.mp4" },
+  // fixed: use these colours (taken from the video: ballet pink + near-black) instead of reading the cover
+  { id: "4LfCY65LvojKjWEnU7fNN4", title: "Stupid Song", artist: "Olivia Rodrigo", bpm: 128, bg: "#f6c9d8", ink: "#141218", fixed: true, video: "/stipple/video/song6.mp4" },
 ];
 
 // ---------- cover art (Spotify oEmbed) ----------
@@ -26,11 +26,18 @@ const parseLrc = (lrc) => lrc.split("\n").map((l) => {
 }).filter((l) => l && l.text);
 const clean = (s) => s.replace(/[()[\]"“”¿?¡!.,;:]/g, "").replace(/\s+/g, " ").trim();
 const lyricsCache = {};
+const norm = (s) => (s || "").toLowerCase().normalize("NFD").replace(/[^a-z0-9]/g, "");
+const getJson = (url) => fetch(url).then((r) => (r.ok ? r.json() : null)).catch(() => null);
 export const lyrics = (song) => lyricsCache[song.id] ??= (song.title ? Promise.resolve(song.title) : meta(song.id).then((m) => m.title))
-  .then((title) => fetch(`https://lrclib.net/api/search?${new URLSearchParams(song.artist ? { track_name: title, artist_name: song.artist } : { q: title })}`))
-  .then((r) => (r.ok ? r.json() : [])).then((list) => {
+  .then(async (title) => {
+    const exact = song.artist && await getJson(`https://lrclib.net/api/get?${new URLSearchParams({ track_name: title, artist_name: song.artist })}`);
+    if (exact && (exact.syncedLyrics || exact.plainLyrics)) return [exact];
+    const list = (await getJson(`https://lrclib.net/api/search?${new URLSearchParams({ q: `${title} ${song.artist}`.trim() })}`)) || [];
+    // never take another artist's song with the same name
+    return song.artist ? list.filter((x) => norm(x.artistName).includes(norm(song.artist)) || norm(song.artist).includes(norm(x.artistName))) : list;
+  }).then((list) => {
     const hit = list.find((x) => x.syncedLyrics) || list.find((x) => x.plainLyrics);
-    if (!hit) return null;
+    if (!hit) { console.info(`[karaoke] no lyrics on LRCLIB for "${song.title}" – ${song.artist}`); return null; }
     if (!song.artist) song.artist = hit.artistName || "";
     if (hit.syncedLyrics) return { synced: true, duration: hit.duration * 1000, lines: parseLrc(hit.syncedLyrics).map((l) => ({ ...l, text: clean(l.text) })).filter((l) => l.text) };
     return { synced: false, lines: hit.plainLyrics.split("\n").map(clean).filter(Boolean).map((text) => ({ t: 0, text })) };
@@ -66,7 +73,8 @@ export function palette(url, fallback) {
   return new Promise((res) => {
     if (!url) return res(fallback);
     const img = new Image(); img.crossOrigin = "anonymous";
-    img.onerror = () => res(fallback);
+    setTimeout(() => res(fallback), 3000);
+    img.onerror = () => { console.info("[karaoke] cover not readable, using the song's own colours"); res(fallback); };
     img.onload = () => {
       try {
         const c = document.createElement("canvas"); c.width = c.height = 48;
