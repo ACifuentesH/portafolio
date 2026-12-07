@@ -1,7 +1,7 @@
 import { gsap } from "gsap";
 import { SPECIES } from "./species.js";
-import { renderPrint } from "./print.js";
 import { LAYOUT } from "./layout.js";
+import { paperTile, stampMask } from "./texture.js";
 import { water } from "./water.js";
 import { tweaks, loadTweaks, snapshot } from "./tweak.js";
 import { PRESETS, PRESET_ORDER, PRESET_LABEL, pageColors, fishColors } from "./presets.js";
@@ -12,7 +12,8 @@ const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 // where each cell's kanji sits, and whether it runs vertically
 const KJ = { tai: "tl", maguro: "tr", sanma: "br", ika: "tr v", tako: "bl v", sake: "bl v", karei: "tr", kinme: "tl v", fugu: "br", iwashi: "tl", saba: "tr", ankou: "tl" };
 const JP = { tai: [62, 8], maguro: [4, 30], sanma: [4, 12], ika: [6, 46], tako: [70, 6], sake: [80, 8], karei: [4, 10], kinme: [70, 10], fugu: [6, 10], iwashi: [80, 10], saba: [6, 10], ankou: [86, 12] };
-const urls = {};
+// the gyotaku prints are pre-rendered from print.js (seeded, so they never change) into /fish/prints/*.png
+const urls = Object.fromEntries(SPECIES.map((s) => [s.id, `/fish/prints/${s.id}.png`]));
 const WATER = { opacity: 0, speed: 1.1, scale: 0.4, ink: "#ffc2fb" };
 // page + left column (mast). Numbers are px offsets / scale factors, applied as CSS custom properties.
 const PAGE = { paper: "#fffcd1", card: "#ffd6e4", rule: "#fe90f5", ink: "#f392ec",
@@ -32,6 +33,9 @@ setColors(presetData(active));
 const stylePage = () => { for (const k in PAGE) document.documentElement.style.setProperty("--" + k, PAGE[k]); if (waterReady) clipWater(); };
 let waterReady = false;
 stylePage();
+
+document.documentElement.style.setProperty("--speck", `url(${paperTile()})`);
+document.documentElement.style.setProperty("--worn", `url(${stampMask()})`);
 
 /* ---------- board ---------- */
 const cells = SPECIES.map((s, i) => {
@@ -58,22 +62,14 @@ const wcv = document.querySelector(".water"), wat = water(wcv, WATER);
 // the water only runs over the board, never over the opaque mast
 function clipWater() {
   const m = document.querySelector(".mast").getBoundingClientRect(), tall = innerHeight > innerWidth;
-  wcv.style.clipPath = tall ? `inset(${Math.round(m.bottom)}px 0 0 0)` : `inset(0 0 0 ${Math.round(m.right)}px)`;
+  const clip = tall ? `inset(${Math.round(m.bottom)}px 0 0 0)` : `inset(0 0 0 ${Math.round(m.right)}px)`;
+  wcv.style.clipPath = clip; document.querySelector(".paper").style.clipPath = clip;
 }
 addEventListener("resize", clipWater); waterReady = true; clipWater();
 const styleWater = () => { wcv.style.opacity = WATER.opacity; wat?.draw(); };
 styleWater();
 
-// print the fish one by one, each landing like a stamp
-async function printAll() {
-  for (const [i, s] of SPECIES.entries()) {
-    urls[s.id] = await renderPrint(s.shape, s.shape.seed);
-    const el = cells[i].querySelector(".print"); el.style.setProperty("--m", `url(${urls[s.id]})`);
-    el.classList.add("on");
-    if (!reduce) gsap.fromTo(el, { scale: 1.25, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.32, ease: "power4.in", clearProps: "transform" });
-    await new Promise((r) => setTimeout(r, 30));
-  }
-}
+cells.forEach((c, i) => { const el = c.querySelector(".print"); el.style.setProperty("--m", `url(${urls[SPECIES[i].id]})`); el.classList.add("on"); });
 
 /* ---------- postcard ---------- */
 const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
@@ -154,7 +150,6 @@ $("pcPrev").addEventListener("click", () => step(-1)); $("pcNext").addEventListe
 addEventListener("keydown", (e) => { if (cur < 0) return; if (e.key === "Escape") close(); else if (e.key === "ArrowRight") step(1); else if (e.key === "ArrowLeft") step(-1); });
 addEventListener("resize", () => { if (cur >= 0) placeFish(cur, null); });
 
-document.fonts.ready.then(printAll);
 
 /* ---------- preset switcher ---------- */
 const chips = document.createElement("div"); chips.className = "presets"; chips.setAttribute("role", "radiogroup"); chips.setAttribute("aria-label", "Colour preset");
