@@ -33,7 +33,7 @@ export function guest({ tracks, onState, onStatus }) {
         playing = !d.isPaused; pos = d.position || 0; at = performance.now(); if (d.duration) dur = d.duration;
         if (playing) { clearTimeout(confirm); host.classList.remove("reveal"); }
         // song (or 30 s preview) finished -> next one
-        if (wanted && d.isPaused && dur && last > dur - 1500 && pos < last) { playAt(i + 1); return; }
+        if (wanted && d.isPaused && dur && (pos >= dur - 1500 || (last > dur - 1500 && pos < last))) { playAt(i + 1); return; }
         emit();
       });
     });

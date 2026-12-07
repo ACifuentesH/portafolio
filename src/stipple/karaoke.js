@@ -23,7 +23,7 @@ export const cover = (id) => meta(id).then((m) => m.art);
 const parseLrc = (lrc) => lrc.split("\n").map((l) => {
   const m = l.match(/^\[(\d+):(\d+(?:\.\d+)?)\](.*)$/);
   return m && { t: (+m[1] * 60 + +m[2]) * 1000, text: m[3].trim() };
-}).filter((l) => l && l.text);
+}).filter(Boolean); // empty lines are kept: they mark the instrumental gaps
 const clean = (s) => s.replace(/[()[\]"“”¿?¡!.,;:]/g, "").replace(/\s+/g, " ").trim();
 const lyricsCache = {};
 const norm = (s) => (s || "").toLowerCase().normalize("NFD").replace(/[^a-z0-9]/g, "");
@@ -39,7 +39,7 @@ export const lyrics = (song) => lyricsCache[song.id] ??= (song.title ? Promise.r
     const hit = list.find((x) => x.syncedLyrics) || list.find((x) => x.plainLyrics);
     if (!hit) { console.info(`[karaoke] no lyrics on LRCLIB for "${song.title}" – ${song.artist}`); return null; }
     if (!song.artist) song.artist = hit.artistName || "";
-    if (hit.syncedLyrics) return { synced: true, duration: hit.duration * 1000, lines: parseLrc(hit.syncedLyrics).map((l) => ({ ...l, text: clean(l.text) })).filter((l) => l.text) };
+    if (hit.syncedLyrics) return { synced: true, duration: hit.duration * 1000, lines: parseLrc(hit.syncedLyrics).map((l) => ({ ...l, text: clean(l.text) })) };
     return { synced: false, lines: hit.plainLyrics.split("\n").map(clean).filter(Boolean).map((text) => ({ t: 0, text })) };
   }).catch(() => null);
 
@@ -48,17 +48,24 @@ export const lyrics = (song) => lyricsCache[song.id] ??= (song.title ? Promise.r
 export function lyricClock(song, lyr, posMs, durMs) {
   const beats = (posMs / 60000) * song.bpm;
   if (!lyr?.lines?.length) return { beats, text: song.title, step: 0, reveal: 99 };
-  const L = lyr.lines, preview = !lyr.synced || durMs < 40000 || (lyr.duration && Math.abs(durMs - lyr.duration) > 8000);
+  const preview = !lyr.synced || durMs < 40000 || (lyr.duration && Math.abs(durMs - lyr.duration) > 8000);
+  const L = preview ? lyr.lines.filter((l) => l.text) : lyr.lines;
+  if (!L.length) return { beats, text: song.title, step: 0, reveal: 99 };
   let i, start, end;
   if (preview) { i = Math.floor(beats / 8) % L.length; start = Math.floor(beats / 8) * 8; end = start + 8; }
   else {
     i = L.findIndex((l) => l.t > posMs) - 1; if (i === -2) i = L.length - 1;
     if (i < 0) return { beats, text: song.title, step: 0, reveal: 99 }; // intro, before the first line
-    start = (L[i].t / 60000) * song.bpm; end = ((L[i + 1]?.t ?? L[i].t + 4000) / 60000) * song.bpm;
+    const n = L[i].text.split(/\s+/).length;
+    // a line stays at most the time it takes to sing it (~0.45 s a word) + 3 s, so it never hangs through a long gap
+    const next = Math.min(L[i + 1]?.t ?? Infinity, L[i].t + n * 450 + 3000);
+    // instrumental gap (empty line) or the line is over: no words, just the dots
+    if (!L[i].text || posMs > next) return { beats, text: "", step: 0, reveal: 0 };
+    start = (L[i].t / 60000) * song.bpm; end = (next / 60000) * song.bpm;
   }
   const text = L[i].text, inLine = Math.max(0, beats - start), n = text.split(/\s+/).length;
-  // words light up one after another, spread over the first 80% of the line, on the beat
-  const perWord = Math.max(0.5, ((end - start) * 0.8) / n);
+  // words light up one after another on the beat, at singing pace (never slower than ~0.45 s a word)
+  const perWord = Math.max(0.5, Math.min(((end - start) * 0.8) / n, (0.45 * song.bpm) / 60));
   return { beats, text, step: 0, reveal: Math.min(n, 1 + Math.floor(inLine / perWord)) };
 }
 
