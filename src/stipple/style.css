@@ -48,3 +48,11 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg,#1db954);font
   .knob{top:14px;bottom:auto}
   .panel{top:56px;bottom:auto}
 }
+
+.player-login{margin-top:-6px;padding:6px 12px;border:1px solid #3a3a42;border-radius:999px;background:none;color:#cfcfd6;font:600 12px/1 inherit;cursor:pointer}
+/* Spotify's own embed: invisible, it only plays the sound; shown once if the browser blocks autoplay */
+.sp-embed{position:fixed;left:16px;bottom:16px;z-index:20;width:300px;opacity:0;pointer-events:none;transition:opacity .25s}
+.sp-embed p{margin:0 0 6px;color:#000;font:600 12px/1.2 system-ui}
+.sp-embed iframe{display:block;border-radius:12px}
+.sp-embed.reveal{opacity:1;pointer-events:auto}
+@media (max-width:640px){.sp-embed{left:50%;transform:translateX(-50%);bottom:96px}}

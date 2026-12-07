@@ -2,6 +2,7 @@
 // fed by the real Spotify session from spotify.js.
 import { animateView, spring } from "motion";
 import * as sp from "./spotify.js";
+import { guest } from "./guest.js";
 
 const playIcon = (s) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>`;
 const pauseIcon = (s) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg>`;
@@ -21,8 +22,7 @@ export function nowPlaying({ onNeedClientId, demo } = {}) {
 
   // ---------- what the card says ----------
   const message = () => {
-    if (!sp.clientId() && !demo) return ["Conectar Spotify", "Agrega tu Client ID en EDIT"];
-    if (!sp.loggedIn() && !demo) return ["Conectar Spotify", "Inicia sesión para escuchar"];
+    if (status === "offline") return ["Spotify no cargó", "Revisa tu conexión"];
     if (status === "premium") return ["Necesitas Premium", "Para que suene aquí · pon música en tu app"];
     if (status === "expired") return ["Sesión expirada", "Toca para volver a entrar"];
     if (status === "noplay") return ["No se pudo reproducir", "Abre Spotify y pon una canción"];
@@ -76,7 +76,9 @@ export function nowPlaying({ onNeedClientId, demo } = {}) {
         <button class="player-prev" aria-label="Previous">${prevIcon}</button>
         <button class="player-play" aria-label="Pause"></button>
         <button class="player-next" aria-label="Next">${nextIcon}</button>
-      </div>`;
+      </div>
+      ${track?.guest && sp.clientId() ? `<button class="player-login">Conectar mi Spotify</button>` : ""}`;
+    player.querySelector(".player-login")?.addEventListener("click", () => sp.login());
     player.querySelector(".player-close").addEventListener("click", collapse);
     player.querySelector(".player-prev").addEventListener("click", () => act("prev"));
     player.querySelector(".player-next").addEventListener("click", () => act("next"));
@@ -117,6 +119,7 @@ export function nowPlaying({ onNeedClientId, demo } = {}) {
   const act = (what, arg) => {
     if (demo) { if (what === "toggle") { track = { ...track, position: position(), at: performance.now(), playing: !track.playing }; render(); } return; }
     if (!ctl || !track) return;
+    if (what === "toggle" && track.guest) { ctl.toggle(track.playing); return; }
     if (what === "toggle") { const was = track.playing; track = { ...track, position: position(), at: performance.now(), playing: !was }; render(); ctl.toggle(was); }
     else ctl[what](arg);
   };
@@ -124,8 +127,7 @@ export function nowPlaying({ onNeedClientId, demo } = {}) {
   mini.addEventListener("click", (e) => {
     if (e.target.closest(".mini-play")) { e.stopPropagation(); return act("toggle"); }
     if (track) return expand();
-    if (!sp.clientId()) return onNeedClientId?.();
-    if (!sp.loggedIn() || status === "expired") { sp.logout(); return sp.login(); }
+    if (status === "expired") { sp.logout(); return sp.login(); }
     ctl?.playHere();
   });
   mini.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); mini.click(); } });
@@ -133,7 +135,12 @@ export function nowPlaying({ onNeedClientId, demo } = {}) {
 
   // ---------- start ----------
   const start = () => {
-    if (!sp.loggedIn()) return render();
+    const handlers = {
+      onState: (t) => { track = t || null; render(); },
+      onStatus: (s) => { status = s; render(); },
+    };
+    // no Spotify login on this browser -> guest mode with the public embed player
+    if (!sp.clientId() || !sp.loggedIn()) { ctl = guest(handlers); return render(); }
     ctl = sp.connect({
       onState: (t) => { track = t || null; render(); },
       onStatus: (s) => { status = s; if (s === "expired") track = null; render(); },
