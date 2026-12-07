@@ -12,9 +12,12 @@ const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const KJ = { tai: "tl", maguro: "tr", sanma: "br", ika: "tr v", tako: "bl v", sake: "bl v", karei: "tr", kinme: "tl v", fugu: "br", iwashi: "tl", saba: "tr", ankou: "tl" };
 const JP = { tai: [62, 8], maguro: [4, 30], sanma: [4, 12], ika: [6, 46], tako: [70, 6], sake: [80, 8], karei: [4, 10], kinme: [70, 10], fugu: [6, 10], iwashi: [80, 10], saba: [6, 10], ankou: [86, 12] };
 const urls = {};
-const WATER = { opacity: 0.24, speed: 0.22, scale: 4.2, ink: "#6f9bff" };
-const defaults = snapshot(SPECIES, LAYOUT, WATER);
-loadTweaks(SPECIES, LAYOUT, WATER);
+const WATER = { opacity: 0.1, speed: 1.1, scale: 2.74, ink: "#d3cec5" };
+const PAGE = { paper: "#f4efe3", card: "#f1ebdd", rule: "#b8c3d6", ink: "#1b1b1f" };
+const defaults = snapshot(SPECIES, LAYOUT, WATER, PAGE);
+loadTweaks(SPECIES, LAYOUT, WATER, PAGE);
+const stylePage = () => { for (const k in PAGE) document.documentElement.style.setProperty("--" + k, PAGE[k]); };
+stylePage();
 
 /* ---------- board ---------- */
 const cells = SPECIES.map((s, i) => {
@@ -133,5 +136,5 @@ addEventListener("resize", () => { if (cur >= 0) placeFish(cur, null); });
 
 document.fonts.ready.then(printAll);
 
-tweaks({ defaults, SPECIES, LAYOUT, WATER, cells, styleCell, styleWater,
+tweaks({ defaults, SPECIES, LAYOUT, WATER, PAGE, stylePage, cells, styleCell, styleWater,
   openCard: (i) => open(i), closeCard: () => close(), isOpen: () => cur >= 0, refit: () => cur >= 0 && placeFish(cur, null) });

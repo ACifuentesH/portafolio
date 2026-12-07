@@ -2,7 +2,7 @@
 // "COPY JSON" exports the values so they can be baked into species.js / layout.js. Remove when done.
 const KEY = "fishpedia-tweaks-v1";
 
-export function loadTweaks(SPECIES, LAYOUT, WATER) {
+export function loadTweaks(SPECIES, LAYOUT, WATER, PAGE) {
   try {
     const t = JSON.parse(localStorage.getItem(KEY) || "null"); if (!t) return;
     for (const s of SPECIES) {
@@ -10,12 +10,13 @@ export function loadTweaks(SPECIES, LAYOUT, WATER) {
       if (t.layout?.[s.id]) { Object.assign(LAYOUT[s.id].cell, t.layout[s.id].cell); Object.assign(LAYOUT[s.id].card, t.layout[s.id].card); }
     }
     if (t.water) Object.assign(WATER, t.water);
+    if (t.page) Object.assign(PAGE, t.page);
   } catch {}
 }
 
-export const snapshot = (SPECIES, LAYOUT, WATER) => JSON.parse(JSON.stringify({ colors: Object.fromEntries(SPECIES.map((s) => [s.id, { a: s.a, b: s.b }])), layout: LAYOUT, water: WATER }));
+export const snapshot = (SPECIES, LAYOUT, WATER, PAGE) => JSON.parse(JSON.stringify({ colors: Object.fromEntries(SPECIES.map((s) => [s.id, { a: s.a, b: s.b }])), layout: LAYOUT, water: WATER, page: PAGE }));
 
-export function tweaks({ defaults, SPECIES, LAYOUT, WATER, cells, styleCell, styleWater, openCard, closeCard, isOpen, refit }) {
+export function tweaks({ defaults, SPECIES, LAYOUT, WATER, PAGE, stylePage, cells, styleCell, styleWater, openCard, closeCard, isOpen, refit }) {
   let sel = 0, on = false;
 
   const btn = document.createElement("button"); btn.className = "tw-toggle"; btn.textContent = "⚙ TWEAK";
@@ -23,6 +24,11 @@ export function tweaks({ defaults, SPECIES, LAYOUT, WATER, cells, styleCell, sty
   const sl = (k, label, min, max, step) => `<label><span>${label}</span><input type="range" data-k="${k}" min="${min}" max="${max}" step="${step}"><output></output></label>`;
   p.innerHTML = `<header><b>TWEAK</b><small>click a fish on the board to pick it</small></header>
     <label class="row"><span>FISH</span><select data-k="pick">${SPECIES.map((s, i) => `<option value="${i}">${String(i + 1).padStart(2, "0")} ${s.en}</option>`).join("")}</select></label>
+    <fieldset><legend>PAGE</legend>
+      <label class="row"><span>BACKGROUND</span><input type="color" data-k="pg.paper"></label>
+      <label class="row"><span>POSTCARD</span><input type="color" data-k="pg.card"></label>
+      <label class="row"><span>GRID LINES</span><input type="color" data-k="pg.rule"></label>
+      <label class="row"><span>TEXT</span><input type="color" data-k="pg.ink"></label></fieldset>
     <fieldset><legend>COLOURS</legend>
       <label class="row"><span>FISH INK</span><input type="color" data-k="a"></label>
       <label class="row"><span>KANJI INK</span><input type="color" data-k="b"></label></fieldset>
@@ -43,6 +49,7 @@ export function tweaks({ defaults, SPECIES, LAYOUT, WATER, cells, styleCell, sty
     const s = SPECIES[sel], L = LAYOUT[s.id], [g, f] = k.split(".");
     if (k === "a" || k === "b") return s[k];
     if (g === "w") return WATER[f];
+    if (g === "pg") return PAGE[f];
     return L[g][f];
   };
   const sync = () => {
@@ -55,7 +62,7 @@ export function tweaks({ defaults, SPECIES, LAYOUT, WATER, cells, styleCell, sty
     cells.forEach((c, i) => c.classList.toggle("tw-sel", on && i === sel));
   };
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(dump())); } catch {} };
-  const dump = () => snapshot(SPECIES, LAYOUT, WATER);
+  const dump = () => snapshot(SPECIES, LAYOUT, WATER, PAGE);
 
   p.addEventListener("input", (e) => {
     const el = e.target, k = el.dataset.k; if (!k) return;
@@ -63,6 +70,7 @@ export function tweaks({ defaults, SPECIES, LAYOUT, WATER, cells, styleCell, sty
     const s = SPECIES[sel], v = el.type === "checkbox" ? (el.checked ? 1 : 0) : el.type === "color" ? el.value : +el.value, [g, f] = k.split(".");
     if (k === "a" || k === "b") { s[k] = v; styleCell(sel); if (isOpen()) openCard(sel, true); }
     else if (g === "w") { WATER[f] = v; styleWater(); }
+    else if (g === "pg") { PAGE[f] = v; stylePage(); }
     else if (g === "cell") { LAYOUT[s.id].cell[f] = v; if (isOpen()) closeCard(); styleCell(sel); }
     else { LAYOUT[s.id].card[f] = v; if (!isOpen()) openCard(sel); else refit(); }
     save(); sync();
@@ -79,7 +87,7 @@ export function tweaks({ defaults, SPECIES, LAYOUT, WATER, cells, styleCell, sty
       const s = SPECIES.find((x) => x.id === id); Object.assign(s, d.colors[id]);
       Object.assign(LAYOUT[id].cell, d.layout[id].cell); Object.assign(LAYOUT[id].card, d.layout[id].card);
     }
-    if (a === "all") Object.assign(WATER, d.water);
+    if (a === "all") { Object.assign(WATER, d.water); Object.assign(PAGE, d.page); stylePage(); }
     SPECIES.forEach((_, i) => styleCell(i)); styleWater(); if (isOpen()) refit();
     save(); sync();
   });

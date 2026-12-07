@@ -35,7 +35,7 @@ button:focus-visible{outline:2px solid var(--pink);outline-offset:3px}
 .cell:hover{z-index:3}
 .cell .no{position:absolute;left:7px;top:6px;font-size:10px;color:var(--b);z-index:2}
 .cell .en{position:absolute;right:8px;bottom:6px;font-size:clamp(8px,1.1cqh + .5cqw,12px);letter-spacing:.04em;z-index:2;text-transform:uppercase;max-width:70%;text-align:right;line-height:1.1}
-.cell .jp{position:absolute;writing-mode:vertical-rl;font:500 clamp(8px,4.5cqh,12px)/1.25 var(--goth);color:#555;letter-spacing:.12em;z-index:2}
+.cell .jp{position:absolute;writing-mode:vertical-rl;font:500 clamp(8px,4.5cqh,12px)/1.25 var(--goth);color:var(--ink);opacity:.7;letter-spacing:.12em;z-index:2}
 .kj{position:absolute;z-index:0;color:var(--b);mix-blend-mode:multiply;font:800 min(36cqh,calc(62cqw / var(--kn)))/1 var(--min);display:flex;align-items:flex-start;gap:.08em;white-space:nowrap}
 .kj small{font:700 .2em/1 var(--min);letter-spacing:.1em;padding-top:.15em}
 .kj.v{writing-mode:vertical-rl;font-size:min(calc(78cqh / var(--kn)),34cqw)}
@@ -52,7 +52,7 @@ button:focus-visible{outline:2px solid var(--pink);outline-offset:3px}
 /* ---------- postcard ---------- */
 .pc-wrap{position:fixed;inset:0;z-index:20;display:grid;place-items:center}
 .pc-wrap[hidden]{display:none}
-.pc-back{position:absolute;inset:0;background:rgba(244,239,227,.78);backdrop-filter:blur(6px)}
+.pc-back{position:absolute;inset:0;background:color-mix(in srgb,var(--paper) 78%,transparent);backdrop-filter:blur(6px)}
 .pc{position:relative;width:min(88vw,calc(80vh * 1.55));aspect-ratio:1.55;background:var(--card);container-type:inline-size;
   display:grid;grid-template-columns:44% 1fr;box-shadow:0 2px 0 rgba(0,0,0,.06),0 30px 60px -20px rgba(40,30,10,.35);transform:rotate(-1.2deg)}
 .pc::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.5;mix-blend-mode:multiply;
