@@ -12,11 +12,12 @@ const KJ = { tai: "tl", maguro: "tr", sanma: "br", ika: "tr v", tako: "bl v", sa
 const JP = { tai: [62, 8], maguro: [4, 30], sanma: [4, 12], ika: [6, 46], tako: [70, 6], sake: [80, 8], karei: [4, 10], kinme: [70, 10], fugu: [6, 10], iwashi: [80, 10], saba: [6, 10], ankou: [86, 12] };
 // the gyotaku prints are pre-rendered from print.js (seeded, so they never change) into /fish/prints/*.png
 const urls = Object.fromEntries(SPECIES.map((s) => [s.id, `/fish/prints/${s.id}.png`]));
+const STAMP_PHOTOS = new Set(["maguro"]);
 const WATER = {}; // the water-ripple layer was removed; kept empty so old tweak exports still load
 // page + left column (mast). Numbers are px offsets / scale factors, applied as CSS custom properties.
-const PAGE = { paper: "#fffcd1", card: "#f8f5ce", rule: "#dad7b9", ink: "#ef7133",
-  mastBg: "#ef7133", mastA: "#ffffff", mastB: "#0a39ca", mastInk: "#ffffff",
-  titleSize: 1.2, titleX: -8, titleY: -2, badgeSize: 0.68, badgeX: -7, badgeY: 20, infoX: 0, infoY: 0 };
+const PAGE = { paper: "#fffcd1", card: "#ffd2ad", rule: "#0839c2", ink: "#ee763a",
+  mastBg: "#f4722c", mastA: "#ffffff", mastB: "#0a39ca", mastInk: "#ffffff",
+  titleSize: 1.2, titleX: -8, titleY: 48, badgeSize: 0.88, badgeX: -7, badgeY: 92, infoX: 0, infoY: 84 };
 const defaults = snapshot(SPECIES, LAYOUT, WATER, PAGE);
 loadTweaks(SPECIES, LAYOUT, WATER, PAGE);
 const stylePage = () => {
@@ -76,8 +77,10 @@ function fill(i) {
   $("pcName").textContent = s.en + "."; $("pcName").style.setProperty("--nl", s.en.length);
   $("pcSci").textContent = s.sci; $("pcNote").textContent = s.note;
   $("pcFacts").innerHTML = [["SIZE", s.size], ["FOUND", s.where], ["DEPTH", s.depth], ["IN SEASON", s.season]].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
-  $("stYen").textContent = "¥" + s.stamp; $("stKj").textContent = s.kanji; // TODO: swap to the halftoned real photo (/fish/stamps/<id>.png) once those are made
-  $("stPhoto").style.setProperty("--ph", `url(${urls[s.id]})`);
+  $("stYen").textContent = "¥" + s.stamp; $("stKj").textContent = s.kanji; // real photos screened to halftone live in /fish/stamps; fish without one yet show their print
+  const real = STAMP_PHOTOS.has(s.id);
+  $("stPhoto").classList.toggle("real", real);
+  $("stPhoto").style.setProperty("--ph", `url(${real ? `/fish/stamps/${s.id}.png` : urls[s.id]})`);
 }
 
 // where the big print sits: half on the card, half breaking out of it (pose per fish in layout.js)
