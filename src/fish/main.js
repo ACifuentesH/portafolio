@@ -1,6 +1,9 @@
 import { gsap } from "gsap";
 import { SPECIES } from "./species.js";
 import { renderPrint } from "./print.js";
+import { LAYOUT } from "./layout.js";
+import { water } from "./water.js";
+import { tweaks, loadTweaks, snapshot } from "./tweak.js";
 
 const $ = (id) => document.getElementById(id);
 const board = $("board"), wrap = $("pcWrap"), pc = $("pc"), pcFish = $("pcFish");
@@ -9,20 +12,34 @@ const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const KJ = { tai: "tl", maguro: "tr", sanma: "br", ika: "tr v", tako: "bl v", sake: "bl v", karei: "tr", kinme: "tl v", fugu: "br", iwashi: "tl", saba: "tr", ankou: "tl" };
 const JP = { tai: [62, 8], maguro: [4, 30], sanma: [4, 12], ika: [6, 46], tako: [70, 6], sake: [80, 8], karei: [4, 10], kinme: [70, 10], fugu: [6, 10], iwashi: [80, 10], saba: [6, 10], ankou: [86, 12] };
 const urls = {};
+const WATER = { opacity: 0.24, speed: 0.22, scale: 4.2, ink: "#6f9bff" };
+const defaults = snapshot(SPECIES, LAYOUT, WATER);
+loadTweaks(SPECIES, LAYOUT, WATER);
 
 /* ---------- board ---------- */
 const cells = SPECIES.map((s, i) => {
   const b = document.createElement("button"); b.className = "cell"; b.dataset.id = s.id; b.style.gridArea = s.id;
-  b.style.setProperty("--a", s.a); b.style.setProperty("--b", s.b);
   b.setAttribute("aria-label", `${s.en}, ${s.kanji}. Open postcard`);
-  const [jx, jy] = JP[s.id] || [6, 10], pos = KJ[s.id] || "tl", tilt = ((i * 37) % 9) - 4;
+  const [jx, jy] = JP[s.id] || [6, 10], pos = KJ[s.id] || "tl";
   b.innerHTML = `<span class="no">${String(i + 1).padStart(2, "0")}</span>
     <span class="kj ${pos}" style="--kn:${[...s.kanji].length}" lang="ja">${s.kanji}<small>${s.kana}</small></span>
     <span class="jp" style="left:${jx}%;top:${jy}%" lang="ja">${s.jp}</span>
-    <i class="print" style="--tilt:${tilt}deg"></i><span class="en">${s.en}</span>`;
+    <i class="print"></i><span class="en">${s.en}</span>`;
   b.addEventListener("click", () => open(i));
   board.appendChild(b); return b;
 });
+function styleCell(i) {
+  const s = SPECIES[i], c = LAYOUT[s.id].cell, st = cells[i].style;
+  st.setProperty("--a", s.a); st.setProperty("--b", s.b);
+  st.setProperty("--tx", c.x + "%"); st.setProperty("--ty", c.y + "%"); st.setProperty("--sc", c.s);
+  st.setProperty("--tilt", c.r + "deg"); st.setProperty("--fx", c.f ? -1 : 1);
+}
+cells.forEach((_, i) => styleCell(i));
+
+/* ---------- water: printed pool-light caustics under everything ---------- */
+const wcv = document.querySelector(".water"), wat = water(wcv, WATER);
+const styleWater = () => { wcv.style.opacity = WATER.opacity; wat?.draw(); };
+styleWater();
 
 // print the fish one by one, each landing like a stamp
 async function printAll() {
@@ -54,39 +71,37 @@ function fill(i) {
   $("stYen").textContent = "¥" + s.stamp; $("stKj").textContent = s.kanji; $("stFish").style.setProperty("--m", `url(${urls[s.id] || ""})`);
 }
 
-// where the big print sits: half on the card, half breaking out of it
+// where the big print sits: half on the card, half breaking out of it (pose per fish in layout.js)
 function target(i) {
-  const s = SPECIES[i], ar = s.shape.ar, k = s.shape.kind;
+  const s = SPECIES[i], ar = s.shape.ar, k = s.shape.kind, L = LAYOUT[s.id].card;
   // the card's resting box (it may still be flying in, so don't measure its transformed rect)
-  const cw = pc.offsetWidth, ch = pc.offsetHeight, r = { width: cw, height: ch, left: (innerWidth - cw) / 2, top: (innerHeight - ch) / 2 }, tall = ch > cw;
-  let w, cx, cy, rot;
-  if (tall) {
-    if (k === "squid") { w = r.height * 0.5 / ar; cx = r.left + r.width * 0.5; cy = r.top + r.height * 0.14; rot = 90; }
-    else if (k === "octopus") { w = r.width * 0.6; cx = r.left + r.width * 0.42; cy = r.top + r.height * 0.18; rot = -8; }
-    else { w = r.width * 1.0; cx = r.left + r.width * 0.42; cy = r.top + r.height * 0.18; rot = -8; }
-  } else if (k === "squid") { w = (r.height * 1.12) / ar; cx = r.left + r.width * 0.21; cy = r.top + r.height * 0.38; rot = 9; }
-  else if (k === "octopus") { w = r.height * 0.86; cx = r.left + r.width * 0.21; cy = r.top + r.height * 0.66; rot = -6; }
-  else if (k === "flat") { w = r.width * 0.5; cx = r.left + r.width * 0.2; cy = r.top + r.height * 0.6; rot = -14; }
-  else { w = r.width * (ar < 0.3 ? 0.66 : 0.6); cx = r.left + r.width * 0.19; cy = r.top + r.height * 0.56; rot = -10; }
-  return { w, h: w * ar, cx, cy, rot };
+  const cw = pc.offsetWidth, ch = pc.offsetHeight, r = { width: cw, height: ch, left: (innerWidth - cw) / 2, top: (innerHeight - ch) / 2 };
+  if (ch <= cw) return { w: cw * L.w, h: cw * L.w * ar, cx: r.left + cw * L.x, cy: r.top + ch * L.y, rot: L.r, f: L.f };
+  // portrait card: the fish lives in the top band; steep poses get a little smaller so they stay in frame
+  const tilt = Math.abs(Math.sin((L.r * Math.PI) / 180));
+  let w = k === "squid" ? (ch * 0.42) / ar : k === "octopus" ? cw * 0.6 : cw * Math.min(1, L.w / 0.6) * (1 - 0.45 * tilt);
+  if (k === "squid") w *= 1 - 0.3 * Math.abs(Math.cos((L.r * Math.PI) / 180));
+  return { w, h: w * ar, cx: r.left + cw * (k === "squid" ? 0.5 : 0.44), cy: r.top + ch * (k === "squid" ? 0.16 : 0.19), rot: L.r, f: L.f };
 }
 // the visible box of a mask drawn with `contain` inside an element
-function containBox(el, ar) {
-  const r = el.getBoundingClientRect(); let w = r.width, h = w * ar; if (h > r.height) { h = r.height; w = h / ar; }
-  return { cx: r.left + r.width / 2, cy: r.top + r.height / 2, w };
+// (measured untransformed, then the cell's own offset/scale/tilt/mirror applied)
+function containBox(el, ar, i) {
+  const c = LAYOUT[SPECIES[i].id].cell, W = el.offsetWidth, H = el.offsetHeight, r = el.offsetParent.getBoundingClientRect();
+  let w = W, h = w * ar; if (h > H) { h = H; w = h / ar; }
+  return { cx: r.left + el.offsetLeft + W / 2 + (W * c.x) / 100, cy: r.top + el.offsetTop + H * 0.6 + (H * c.y) / 100 - (H * 0.1), w: w * c.s, r: c.r, f: c.f ? -1 : 1 };
 }
 function placeFish(i, from) {
   const t = target(i); gsap.set(pcFish, { width: t.w, height: t.h, transformOrigin: "50% 50%" });
-  const end = { x: t.cx - t.w / 2, y: t.cy - t.h / 2, rotation: t.rot, scale: 1 };
+  const end = { x: t.cx - t.w / 2, y: t.cy - t.h / 2, rotation: t.rot, scale: 1, "--fx": t.f ? -1 : 1 };
   if (!from || reduce) { gsap.set(pcFish, end); return; }
-  gsap.fromTo(pcFish, { x: from.cx - t.w / 2, y: from.cy - t.h / 2, rotation: 0, scale: from.w / t.w }, { ...end, duration: 0.85, ease: "expo.inOut" });
+  gsap.fromTo(pcFish, { x: from.cx - t.w / 2, y: from.cy - t.h / 2, rotation: from.r, scale: from.w / t.w, "--fx": from.f }, { ...end, duration: 0.85, ease: "expo.inOut" });
 }
 
 function open(i) {
   if (!urls[SPECIES[i].id]) return;
   const first = cur < 0; cur = i; fill(i); wrap.hidden = false;
   cells.forEach((c, k) => c.querySelector(".print").style.visibility = k === i ? "hidden" : "");
-  const src = containBox(cells[i].querySelector(".print"), SPECIES[i].shape.ar);
+  const src = containBox(cells[i].querySelector(".print"), SPECIES[i].shape.ar, i);
   if (first && !reduce) {
     gsap.fromTo("#pcBack", { opacity: 0 }, { opacity: 1, duration: 0.4 });
     gsap.fromTo(pc, { y: innerHeight * 0.6, rotation: -9, opacity: 0 }, { y: 0, rotation: -1.2, opacity: 1, duration: 0.8, ease: "expo.out" });
@@ -105,8 +120,8 @@ function close() {
   if (cur < 0) return; const i = cur; cur = -1;
   const done = () => { wrap.hidden = true; cells.forEach((c) => c.querySelector(".print").style.visibility = ""); cells[i].focus({ preventScroll: true }); };
   if (reduce) return done();
-  const to = containBox(cells[i].querySelector(".print"), SPECIES[i].shape.ar), w = gsap.getProperty(pcFish, "width");
-  gsap.to(pcFish, { x: to.cx - w / 2, y: to.cy - gsap.getProperty(pcFish, "height") / 2, rotation: 0, scale: to.w / w, duration: 0.6, ease: "expo.inOut" });
+  const to = containBox(cells[i].querySelector(".print"), SPECIES[i].shape.ar, i), w = gsap.getProperty(pcFish, "width");
+  gsap.to(pcFish, { x: to.cx - w / 2, y: to.cy - gsap.getProperty(pcFish, "height") / 2, rotation: to.r, scale: to.w / w, "--fx": to.f, duration: 0.6, ease: "expo.inOut" });
   gsap.to(pc, { y: innerHeight * 0.7, rotation: 6, opacity: 0, duration: 0.5, ease: "expo.in" });
   gsap.to("#pcBack", { opacity: 0, duration: 0.5, onComplete: () => { gsap.set(pc, { clearProps: "all" }); done(); } });
 }
@@ -117,3 +132,6 @@ addEventListener("keydown", (e) => { if (cur < 0) return; if (e.key === "Escape"
 addEventListener("resize", () => { if (cur >= 0) placeFish(cur, null); });
 
 document.fonts.ready.then(printAll);
+
+tweaks({ defaults, SPECIES, LAYOUT, WATER, cells, styleCell, styleWater,
+  openCard: (i) => open(i), closeCard: () => close(), isOpen: () => cur >= 0, refit: () => cur >= 0 && placeFish(cur, null) });
