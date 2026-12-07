@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fishpedia — 魚の図鑑</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@700;800&family=Zen+Kaku+Gothic+New:wght@500;700&family=Instrument+Serif:ital@0;1&display=swap">
+<link rel="preload" href="/fish/igotup.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/src/fish/style.css">
+</head>
+<body>
+<main class="book">
+  <header class="mast">
+    <p class="kicker">A useful book of fish</p>
+    <div class="title-wrap">
+      <p class="sub" lang="ja">うみからのたより</p>
+      <h1 class="title" lang="ja"><span class="t-a">魚の図鑑</span><span class="t-b" aria-hidden="true">魚の図鑑</span></h1>
+      <p class="by" lang="ja">Tu Nombre 著</p>
+    </div>
+    <div class="badge" aria-hidden="true">
+      <svg viewBox="0 0 100 100"><defs><path id="bdg" d="M50,50 m-38,0 a38,38 0 1,1 76,0 a38,38 0 1,1 -76,0"/></defs>
+        <circle cx="50" cy="50" r="47"/><text><textPath href="#bdg">TAP A FISH ✳ GET A POSTCARD ✳ </textPath></text></svg>
+      <b lang="ja">十二<br>枚</b>
+    </div>
+    <div class="colophon"><b>FISHPEDIA</b><span>12 FISHES OF THE JAPANESE MARKET</span><span lang="ja">Tu Nombre 書店</span></div>
+  </header>
+  <section class="board" id="board" aria-label="Fishes"></section>
+</main>
+
+<div class="pc-wrap" id="pcWrap" hidden>
+  <div class="pc-back" id="pcBack"></div>
+  <article class="pc" id="pc" aria-live="polite">
+    <div class="pc-left">
+      <p class="pc-space">THIS SPACE FOR FISH ONLY.</p>
+      <p class="pc-date" id="pcDate"></p>
+      <p class="pc-kanji" id="pcKanji" lang="ja"></p>
+      <p class="pc-kana" id="pcKana" lang="ja"></p>
+      <p class="pc-no" id="pcNo"></p>
+    </div>
+    <div class="pc-right">
+      <p class="pc-head">POST CARD</p>
+      <div class="stamp" id="stamp">
+        <div class="st-in"><i class="st-sun"></i><i class="st-fish" id="stFish"></i>
+          <b class="st-nip">NIPPON</b><b class="st-yen" id="stYen"></b><b class="st-kj" id="stKj" lang="ja"></b></div>
+      </div>
+      <svg class="postmark" id="postmark" viewBox="0 0 260 120" aria-hidden="true">
+        <defs><path id="pmc" d="M60,60 m-40,0 a40,40 0 1,1 80,0 a40,40 0 1,1 -80,0"/></defs>
+        <circle cx="60" cy="60" r="52"/><circle cx="60" cy="60" r="31"/>
+        <text class="pm-ring"><textPath href="#pmc">TSUKIJI ✳ TOKYO ✳ 築地 ✳</textPath></text>
+        <text class="pm-d" x="60" y="56" id="pmDate"></text><text class="pm-t" x="60" y="72">4.15 AM</text>
+        <path d="M118,38 q12,-8 24,0 t24,0 t24,0 t24,0 t24,0 M118,56 q12,-8 24,0 t24,0 t24,0 t24,0 t24,0 M118,74 q12,-8 24,0 t24,0 t24,0 t24,0 t24,0 M118,92 q12,-8 24,0 t24,0 t24,0 t24,0 t24,0"/>
+      </svg>
+      <div class="pc-msg">
+        <p class="pc-lead">I CAUGHT A</p>
+        <h2 class="pc-name" id="pcName"></h2>
+        <p class="pc-sci" id="pcSci"></p>
+        <dl class="pc-facts" id="pcFacts"></dl>
+        <p class="pc-note" id="pcNote"></p>
+      </div>
+      <div class="pc-addr"><span>TO: THE SEA</span><span>TSUKIJI OUTER MARKET</span><span>CHUO CITY, TOKYO, JAPAN</span></div>
+    </div>
+  </article>
+  <i class="pc-fish" id="pcFish" aria-hidden="true"></i>
+  <nav class="pc-nav"><button id="pcPrev">← PREV</button><button id="pcClose">CLOSE ✕</button><button id="pcNext">NEXT →</button></nav>
+</div>
+<div class="paper" aria-hidden="true"></div>
+<script type="module" src="/src/fish/main.js"></script>
+</body>
+</html>

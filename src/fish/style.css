@@ -1,0 +1,126 @@
+@font-face{font-family:"I Got Up";src:url("/fish/igotup.woff2") format("woff2");font-display:swap}
+:root{--paper:#f4efe3;--card:#f1ebdd;--rule:#b8c3d6;--ink:#1b1b1f;--blue:#1f3cff;--pink:#ff2e7e;
+  --stamp:"I Got Up","Courier New",monospace;--min:"Shippori Mincho B1",serif;--goth:"Zen Kaku Gothic New",sans-serif;--ser:"Instrument Serif",Georgia,serif}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:var(--paper);color:var(--ink)}
+body{font-family:var(--stamp);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+button:focus-visible{outline:2px solid var(--pink);outline-offset:3px}
+
+/* ---------- the book: title column + board ---------- */
+.book{position:fixed;inset:0;display:grid;grid-template-columns:clamp(150px,15vw,250px) 1fr;padding:clamp(10px,2vh,24px) clamp(12px,1.6vw,28px);gap:clamp(10px,1.4vw,24px)}
+.mast{position:relative;display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--rule);padding-right:clamp(10px,1.2vw,20px)}
+.kicker{font-size:11px;letter-spacing:.08em;color:var(--blue);display:flex;align-items:center;gap:8px;white-space:nowrap}
+.kicker::after{content:"";flex:1;height:1px;background:var(--blue);opacity:.5}
+.title-wrap{flex:1;min-height:0;display:flex;flex-direction:row-reverse;justify-content:center;gap:4px;padding-top:2vh}
+.sub{writing-mode:vertical-rl;font:700 clamp(14px,2.2vh,22px)/1 var(--min);color:var(--pink);letter-spacing:.12em;padding-top:1vh}
+.title{position:relative;writing-mode:vertical-rl;font:800 clamp(56px,min(12.5vh,7.4vw),150px)/1 var(--min);letter-spacing:.02em}
+.title .t-a{color:var(--blue);mix-blend-mode:multiply}
+.title .t-b{position:absolute;inset:0;color:var(--pink);mix-blend-mode:multiply;transform:translate(4px,5px);opacity:.85}
+.by{writing-mode:vertical-rl;font:500 13px/1 var(--goth);align-self:flex-end;letter-spacing:.2em}
+.badge{position:relative;width:clamp(84px,9vw,118px);aspect-ratio:1;margin:1.5vh auto;color:var(--pink)}
+.badge svg{width:100%;height:100%;animation:spin 18s linear infinite}
+.badge circle{fill:none;stroke:currentColor;stroke-width:1.2}
+.badge text{font:9.4px var(--stamp);fill:currentColor;letter-spacing:.06em}
+.badge b{position:absolute;inset:0;display:grid;place-items:center;text-align:center;font:800 clamp(16px,1.8vw,22px)/1.05 var(--min);color:var(--blue)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.colophon{display:grid;gap:4px;font-size:10px;letter-spacing:.06em}
+.colophon b{font-weight:400;font-size:clamp(16px,1.5vw,22px);color:var(--blue)}
+.colophon span:last-child{font:700 13px var(--min);margin-top:4px}
+
+.board{display:grid;gap:1px;background:var(--rule);border:1px solid var(--rule);min-height:0;
+  grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr));
+  grid-template-areas:"tai tai sanma sanma sanma ika ika tako" "tai tai maguro maguro maguro ika ika tako" "sake sake maguro maguro maguro karei karei kinme" "sake sake fugu iwashi saba saba ankou ankou"}
+.cell{position:relative;background:var(--paper);container-type:size;overflow:visible;text-align:left;isolation:isolate}
+.cell:hover{z-index:3}
+.cell .no{position:absolute;left:7px;top:6px;font-size:10px;color:var(--b);z-index:2}
+.cell .en{position:absolute;right:8px;bottom:6px;font-size:clamp(8px,1.1cqh + .5cqw,12px);letter-spacing:.04em;z-index:2;text-transform:uppercase;max-width:70%;text-align:right;line-height:1.1}
+.cell .jp{position:absolute;writing-mode:vertical-rl;font:500 clamp(8px,4.5cqh,12px)/1.25 var(--goth);color:#555;letter-spacing:.12em;z-index:2}
+.kj{position:absolute;z-index:0;color:var(--b);mix-blend-mode:multiply;font:800 min(36cqh,calc(62cqw / var(--kn)))/1 var(--min);display:flex;align-items:flex-start;gap:.08em;white-space:nowrap}
+.kj small{font:700 .2em/1 var(--min);letter-spacing:.1em;padding-top:.15em}
+.kj.v{writing-mode:vertical-rl;font-size:min(calc(78cqh / var(--kn)),34cqw)}
+.kj.tl{left:6%;top:8%}.kj.tr{right:6%;top:8%}.kj.bl{left:6%;bottom:8%}.kj.br{right:6%;bottom:12%}
+.cell .print{position:absolute;inset:9% 6%;z-index:1;background:var(--a);mix-blend-mode:multiply;opacity:0;
+  -webkit-mask:var(--m) center/contain no-repeat;mask:var(--m) center/contain no-repeat;transform:rotate(var(--tilt));transform-origin:50% 60%}
+.cell .print.on{opacity:1}
+.cell:hover .print{animation:swim 1.1s ease-in-out infinite}
+@keyframes swim{0%,100%{transform:rotate(var(--tilt)) skewY(0)}25%{transform:rotate(calc(var(--tilt) - 2deg)) skewY(1.5deg)}75%{transform:rotate(calc(var(--tilt) + 2deg)) skewY(-1.5deg)}}
+.cell[data-id="ika"] .print,.cell[data-id="tako"] .print{inset:6% 10%}
+.cell[data-id="maguro"] .print{inset:6% -4% 10% 2%}
+
+/* ---------- postcard ---------- */
+.pc-wrap{position:fixed;inset:0;z-index:20;display:grid;place-items:center}
+.pc-wrap[hidden]{display:none}
+.pc-back{position:absolute;inset:0;background:rgba(244,239,227,.78);backdrop-filter:blur(6px)}
+.pc{position:relative;width:min(88vw,calc(80vh * 1.55));aspect-ratio:1.55;background:var(--card);container-type:inline-size;
+  display:grid;grid-template-columns:44% 1fr;box-shadow:0 2px 0 rgba(0,0,0,.06),0 30px 60px -20px rgba(40,30,10,.35);transform:rotate(-1.2deg)}
+.pc::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.5;mix-blend-mode:multiply;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .4 0 0 0 0 .3 0 0 0 .35 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+.pc-left{position:relative;border-right:1.5px solid var(--a);margin:4cqw 0;padding:0 3cqw}
+.pc-space{font-size:1.25cqw;letter-spacing:.08em;color:var(--a)}
+.pc-date{font-size:2cqw;margin-top:1.2cqw}
+.pc-kanji{position:absolute;left:2cqw;bottom:-1cqw;font:800 calc(17cqw / var(--kn))/1 var(--min);color:var(--b);mix-blend-mode:multiply;writing-mode:vertical-rl;opacity:.95}
+.pc-kana{position:absolute;right:2.4cqw;top:5.5cqw;writing-mode:vertical-rl;font:700 2cqw/1 var(--min);letter-spacing:.2em;color:var(--b)}
+.pc-no{position:absolute;right:2.4cqw;bottom:0;font-size:1.6cqw;color:var(--a)}
+.pc-right{position:relative;padding:3.2cqw 3.4cqw 3cqw 3cqw;display:flex;flex-direction:column;min-width:0}
+.pc-head{font-size:5.4cqw;letter-spacing:.14em;color:transparent;-webkit-text-stroke:.14cqw var(--a);line-height:1;padding-right:14cqw;white-space:nowrap}
+.pc-msg{flex:1;margin-top:5cqw;min-height:0}
+.pc-lead{font-size:2cqw;letter-spacing:.06em}
+.pc-name{font-weight:400;font-size:calc(5.4cqw - var(--nl) * .06cqw);line-height:.95;text-transform:uppercase;letter-spacing:.01em;margin-top:.4cqw;max-width:30cqw}
+.pc-sci{font:italic 2.5cqw/1.1 var(--ser);margin-top:.7cqw;color:var(--a)}
+.pc-facts{display:grid;grid-template-columns:auto 1fr;gap:.55cqw 1.2cqw;margin-top:2cqw;font-size:1.45cqw;line-height:1.2}
+.pc-facts dt{color:var(--a)}
+.pc-facts dd{text-transform:uppercase}
+.pc-note{font:italic 1.75cqw/1.25 var(--ser);margin-top:1.6cqw;max-width:44cqw}
+.pc-addr{display:grid;gap:1.1cqw;font-size:1.55cqw;letter-spacing:.04em}
+.pc-addr span{border-bottom:1px solid var(--a);padding-bottom:.3cqw}
+
+.stamp{position:absolute;right:3cqw;top:2.6cqw;width:13cqw;aspect-ratio:.8;padding:.9cqw;background:#fff;transform:rotate(4deg);z-index:2;
+  -webkit-mask:linear-gradient(#000 0 0) content-box,radial-gradient(circle at center,transparent .45cqw,#000 .5cqw) -.55cqw -.55cqw/1.1cqw 1.1cqw round;
+  mask:linear-gradient(#000 0 0) content-box,radial-gradient(circle at center,transparent .45cqw,#000 .5cqw) -.55cqw -.55cqw/1.1cqw 1.1cqw round;filter:drop-shadow(0 .3cqw .4cqw rgba(0,0,0,.15))}
+.st-in{position:relative;width:100%;height:100%;overflow:hidden;background:var(--b);color:#fff}
+.st-sun{position:absolute;inset:-40%;background:repeating-conic-gradient(from 0deg,rgba(255,255,255,.22) 0 6deg,transparent 6deg 14deg);animation:spin 30s linear infinite}
+.st-fish{position:absolute;inset:18% 6% 22%;background:var(--a);-webkit-mask:var(--m) center/contain no-repeat;mask:var(--m) center/contain no-repeat;transform:rotate(-14deg)}
+.st-nip{position:absolute;left:.7cqw;bottom:.5cqw;font-weight:400;font-size:1.25cqw;letter-spacing:.1em}
+.st-yen{position:absolute;right:.6cqw;top:.4cqw;font-weight:400;font-size:2.2cqw}
+.st-kj{position:absolute;left:.6cqw;top:.6cqw;writing-mode:vertical-rl;font:800 1.7cqw/1 var(--min)}
+.postmark{position:absolute;right:9cqw;top:6cqw;width:24cqw;z-index:3;fill:none;stroke:#2a2522;stroke-width:1.6;opacity:.82;mix-blend-mode:multiply;transform:rotate(-8deg)}
+.postmark text{fill:#2a2522;stroke:none;font-family:var(--stamp);text-anchor:middle}
+.pm-ring{font-size:9.5px;letter-spacing:.06em;text-anchor:start!important}
+.pm-d{font-size:12px}.pm-t{font-size:9px}
+
+.pc-fish{position:fixed;left:0;top:0;z-index:22;background:var(--a);mix-blend-mode:multiply;pointer-events:none;
+  -webkit-mask:var(--m) center/contain no-repeat;mask:var(--m) center/contain no-repeat;transform-origin:0 0}
+.pc-nav{position:absolute;bottom:clamp(10px,3vh,28px);left:50%;transform:translateX(-50%);display:flex;gap:10px;z-index:23}
+.pc-nav button{font-size:13px;letter-spacing:.08em;padding:9px 14px;border:1.5px solid var(--ink);border-radius:999px;background:var(--paper)}
+.pc-nav button:hover{background:var(--ink);color:var(--paper)}
+
+.paper{position:fixed;inset:0;pointer-events:none;z-index:30;opacity:.35;mix-blend-mode:multiply;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .45 0 0 0 0 .35 0 0 0 .3 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+
+/* ---------- tall screens: title on top, board below; postcard turns portrait ---------- */
+@media (max-aspect-ratio:1/1){
+  .book{grid-template-columns:1fr;grid-template-rows:auto 1fr}
+  .mast{border-right:0;border-bottom:1px solid var(--rule);padding:0 0 8px;flex-direction:row;align-items:center;gap:12px}
+  .kicker,.colophon span:not(:first-of-type){display:none}
+  .title-wrap{flex:0 0 auto;padding:0}
+  .sub,.by{display:none}
+  .title{writing-mode:horizontal-tb;font-size:clamp(38px,11vw,70px)}
+  .badge{width:64px;margin:0 0 0 auto}
+  .colophon{order:3}
+  .board{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(5,minmax(0,1fr));
+    grid-template-areas:"maguro maguro maguro tako" "tai tai ika tako" "sanma sanma ika sake" "karei saba saba sake" "fugu iwashi kinme ankou"}
+  .pc{width:min(92vw,calc(78vh * .66));aspect-ratio:.66;grid-template-columns:1fr;grid-template-rows:38% 1fr}
+  .pc-left{border-right:0;border-bottom:1.5px solid var(--a);margin:0 5cqw;padding:5cqw 0 2cqw}
+  .pc-space{font-size:2.6cqw}.pc-date{font-size:3.6cqw}.pc-kana{font-size:4cqw;top:12cqw}.pc-no{font-size:3cqw}
+  .pc-kanji{font-size:calc(30cqw / var(--kn))}
+  .pc-right{padding:5cqw}
+  .pc-head{font-size:8cqw;padding-right:24cqw}
+  .stamp{width:22cqw;top:4cqw;right:5cqw}
+  .postmark{width:40cqw;right:18cqw;top:10cqw}
+  .pc-msg{margin-top:9cqw}
+  .pc-lead{font-size:3.6cqw}.pc-name{font-size:8cqw;max-width:none}.pc-sci{font-size:4.6cqw}
+  .pc-facts{font-size:2.9cqw;gap:1.2cqw 2.4cqw}.pc-note{font-size:3.4cqw;max-width:none}.pc-addr{font-size:2.8cqw;gap:2cqw}
+  .st-nip{font-size:2.2cqw}.st-yen{font-size:3.8cqw}.st-kj{font-size:3cqw}
+}
+@media (prefers-reduced-motion:reduce){.badge svg,.st-sun,.cell:hover .print{animation:none}}

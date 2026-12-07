@@ -7,6 +7,7 @@ export default {
       input: {
         main: resolve(root, "index.html"),
         syria: resolve(root, "syria/index.html"),
+        fish: resolve(root, "fish/index.html"),
       },
     },
   },
