@@ -75,7 +75,7 @@ button:focus-visible{outline:2px solid var(--pink);outline-offset:3px}
 .pc-kana{position:absolute;right:2.4cqw;top:5.5cqw;writing-mode:vertical-rl;font:700 2cqw/1 var(--min);letter-spacing:.2em;color:var(--b)}
 .pc-no{position:absolute;right:2.4cqw;bottom:0;font-size:1.6cqw;color:var(--a)}
 .pc-right{position:relative;padding:3.2cqw 3.4cqw 3cqw 3cqw;display:flex;flex-direction:column;min-width:0}
-.pc-head{font-size:4.5cqw;letter-spacing:.14em;color:transparent;-webkit-text-stroke:.14cqw var(--a);line-height:1;padding-right:19cqw;white-space:nowrap}
+.pc-head{font-size:5.4cqw;letter-spacing:.14em;color:transparent;-webkit-text-stroke:.14cqw var(--a);line-height:1;padding-right:14cqw;white-space:nowrap}
 .pc-msg{flex:1;margin-top:5cqw;min-height:0}
 .pc-lead{font-size:2cqw;letter-spacing:.06em}
 .pc-name{font-weight:400;font-size:calc(5.4cqw - var(--nl) * .06cqw);line-height:.95;text-transform:uppercase;letter-spacing:.01em;margin-top:.4cqw;max-width:30cqw}
@@ -87,17 +87,15 @@ button:focus-visible{outline:2px solid var(--pink);outline-offset:3px}
 .pc-addr{display:grid;gap:1.1cqw;font-size:1.55cqw;letter-spacing:.04em}
 .pc-addr span{border-bottom:1px solid var(--a);padding-bottom:.3cqw}
 
-.stamp{position:absolute;right:3cqw;top:2.6cqw;width:18cqw;aspect-ratio:1.25;padding:.9cqw;background:#fff;transform:rotate(4deg);z-index:2;
+.stamp{position:absolute;right:3cqw;top:2.6cqw;width:13cqw;aspect-ratio:.8;padding:.9cqw;background:#fff;transform:rotate(4deg);z-index:2;
   -webkit-mask:linear-gradient(#000 0 0) content-box,radial-gradient(circle at center,transparent .45cqw,#000 .5cqw) -.55cqw -.55cqw/1.1cqw 1.1cqw round;
   mask:linear-gradient(#000 0 0) content-box,radial-gradient(circle at center,transparent .45cqw,#000 .5cqw) -.55cqw -.55cqw/1.1cqw 1.1cqw round;filter:drop-shadow(0 .3cqw .4cqw rgba(0,0,0,.15))}
-/* a real photo of the fish, screened to halftone dots and printed in one ink, like an old engraved stamp */
-.st-in{position:relative;width:100%;height:100%;overflow:hidden;background:color-mix(in srgb,var(--b) 12%,#fffdf6);color:var(--a)}
-.st-in::after{content:"";position:absolute;inset:.45cqw;border:.12cqw solid var(--b);pointer-events:none}
-.st-photo{position:absolute;inset:0;background:var(--b);-webkit-mask:var(--ph) center/80% auto no-repeat;mask:var(--ph) center/80% auto no-repeat}
-.st-photo.real{background:var(--a);-webkit-mask-size:cover;mask-size:cover}
-.st-nip{position:absolute;left:.9cqw;bottom:.75cqw;font-weight:400;font-size:1.25cqw;letter-spacing:.1em;background:color-mix(in srgb,var(--b) 12%,#fffdf6);padding:.15cqw .4cqw 0}
-.st-yen{position:absolute;right:.9cqw;top:.7cqw;font-weight:400;font-size:2.2cqw;background:color-mix(in srgb,var(--b) 12%,#fffdf6);padding:.2cqw .4cqw 0;line-height:1}
-.st-kj{position:absolute;left:.9cqw;top:.9cqw;writing-mode:vertical-rl;font:800 1.7cqw/1 var(--min);background:color-mix(in srgb,var(--b) 12%,#fffdf6);padding:.3cqw .2cqw}
+.st-in{position:relative;width:100%;height:100%;overflow:hidden;background:var(--b);color:#fff}
+.st-sun{position:absolute;inset:-40%;background:repeating-conic-gradient(from 0deg,rgba(255,255,255,.22) 0 6deg,transparent 6deg 14deg);animation:spin 30s linear infinite}
+.st-fish{position:absolute;inset:18% 6% 22%;background:var(--a);-webkit-mask:var(--m) center/contain no-repeat;mask:var(--m) center/contain no-repeat;transform:rotate(-14deg)}
+.st-nip{position:absolute;left:.7cqw;bottom:.5cqw;font-weight:400;font-size:1.25cqw;letter-spacing:.1em}
+.st-yen{position:absolute;right:.6cqw;top:.4cqw;font-weight:400;font-size:2.2cqw}
+.st-kj{position:absolute;left:.6cqw;top:.6cqw;writing-mode:vertical-rl;font:800 1.7cqw/1 var(--min)}
 .postmark{position:absolute;right:9cqw;top:6cqw;width:24cqw;z-index:3;fill:none;stroke:#2a2522;stroke-width:1.6;opacity:.82;mix-blend-mode:multiply;transform:rotate(-8deg)}
 .postmark text{fill:#2a2522;stroke:none;font-family:var(--stamp);text-anchor:middle}
 .pm-ring{font-size:9.5px;letter-spacing:.06em;text-anchor:start!important}
@@ -151,12 +149,12 @@ button:focus-visible{outline:2px solid var(--pink);outline-offset:3px}
   .pc-space{font-size:2.6cqw}.pc-date{font-size:3.6cqw}.pc-kana{font-size:4cqw;top:12cqw}.pc-no{font-size:3cqw}
   .pc-kanji{font-size:calc(30cqw / var(--kn))}
   .pc-right{padding:5cqw}
-  .pc-head{font-size:7.4cqw;padding-right:31cqw}
-  .stamp{width:28cqw;top:4cqw;right:5cqw}
+  .pc-head{font-size:8cqw;padding-right:24cqw}
+  .stamp{width:22cqw;top:4cqw;right:5cqw}
   .postmark{width:40cqw;right:18cqw;top:10cqw}
   .pc-msg{margin-top:9cqw}
   .pc-lead{font-size:3.6cqw}.pc-name{font-size:8cqw;max-width:none}.pc-sci{font-size:4.6cqw}
   .pc-facts{font-size:2.9cqw;gap:1.2cqw 2.4cqw}.pc-note{font-size:3.4cqw;max-width:none}.pc-addr{font-size:2.8cqw;gap:2cqw}
   .st-nip{font-size:2.2cqw}.st-yen{font-size:3.8cqw}.st-kj{font-size:3cqw}
 }
-@media (prefers-reduced-motion:reduce){.badge svg,.cell:hover .print{animation:none}}
+@media (prefers-reduced-motion:reduce){.badge svg,.st-sun,.cell:hover .print{animation:none}}
