@@ -11,6 +11,7 @@ const pauseIcon = (s) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fi
 const prevIcon = `<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h2v14H7zM20 5v14l-10-7z" /></svg>`;
 const nextIcon = `<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M15 5h2v14h-2zM4 5v14l10-7z" /></svg>`;
 const chevronIcon = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6" /></svg>`;
+const spotifyIcon = `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 1.5a10.5 10.5 0 1 0 0 21 10.5 10.5 0 0 0 0-21Zm4.8 15.1a.65.65 0 0 1-.9.22c-2.47-1.5-5.58-1.85-9.24-1.02a.65.65 0 1 1-.29-1.27c4-.91 7.44-.52 10.2 1.17.31.19.4.59.22.9Zm1.29-2.86a.82.82 0 0 1-1.12.27c-2.83-1.74-7.14-2.24-10.49-1.23a.82.82 0 1 1-.47-1.56c3.82-1.16 8.57-.6 11.81 1.4.38.23.5.74.27 1.12Zm.11-2.98C14.8 8.74 9.2 8.55 5.96 9.53a.98.98 0 1 1-.57-1.88c3.72-1.13 9.9-.91 13.8 1.4a.98.98 0 0 1-1 1.69Z"/></svg>`;
 const eq = `<span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>`;
 const fmt = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 const ease = (k) => 1 - (1 - k) ** 3;
@@ -165,6 +166,9 @@ export function karaoke({ sf, params, paint, demo }) {
     miniPlay.setAttribute("aria-label", playing ? "Pause" : "Play");
     const pp = $(".player-play");
     if (pp) { pp.innerHTML = playing ? pauseIcon(26) : playIcon(26); pp.setAttribute("aria-label", playing ? "Pause" : "Play"); }
+    // the "listen on Spotify" tag always points at the song that's on
+    const href = track ? `https://open.spotify.com/track/${track.song.id}` : "https://open.spotify.com";
+    document.querySelectorAll(".sp-link").forEach((a) => { if (a.href !== href) a.href = href; });
     list.querySelectorAll(".k-row").forEach((b, i) => { b.classList.toggle("on", i === current); b.classList.toggle("live", i === current && playing); });
     tick();
   };
@@ -193,7 +197,8 @@ export function karaoke({ sf, params, paint, demo }) {
         <button class="player-prev" aria-label="Previous">${prevIcon}</button>
         <button class="player-play" aria-label="Pause"></button>
         <button class="player-next" aria-label="Next">${nextIcon}</button>
-      </div>`;
+      </div>
+      <a class="sp-link" target="_blank" rel="noopener">${spotifyIcon}<span>LISTEN ON SPOTIFY</span></a>`;
     player.querySelector(".player-close")?.addEventListener("click", collapse);
     player.querySelector(".player-prev").addEventListener("click", () => act("prev"));
     player.querySelector(".player-next").addEventListener("click", () => act("next"));
@@ -269,7 +274,8 @@ export function karaoke({ sf, params, paint, demo }) {
     ctl.playAt(i);
   };
 
-  mini.addEventListener("click", (e) => { if (e.target.closest(".mini-play")) { e.stopPropagation(); return act("toggle"); } expand(); });
+  mini.querySelector(".sp-mini").innerHTML = spotifyIcon;
+  mini.addEventListener("click", (e) => { if (e.target.closest(".sp-link")) return; if (e.target.closest(".mini-play")) { e.stopPropagation(); return act("toggle"); } expand(); });
   mini.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); mini.click(); } });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") collapse(); });
   render();

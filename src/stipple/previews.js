@@ -17,7 +17,8 @@ export function previews({ tracks, onState, onError }) {
     .catch(() => {}));
   tracks.forEach((t) => meta(t.id).then((m) => { art[t.id] = m.art; if (tracks[i]?.id === t.id) emit(); }));
 
-  const duration = () => (Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration * 1000 : (tracks[i]?.previewLen || 30) * 1000);
+  const full = () => (Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration * 1000 : (tracks[i]?.previewLen || 30) * 1000);
+  const duration = () => Math.min(full(), (tracks[i]?.cut || Infinity) * 1000);
   const emit = () => {
     if (i < 0) return;
     const t = tracks[i];
@@ -26,6 +27,10 @@ export function previews({ tracks, onState, onError }) {
   for (const ev of ["play", "pause", "seeked", "loadedmetadata"]) audio.addEventListener(ev, emit);
   // clip over -> next song, and after the last one back to the first: the playlist keeps looping
   audio.addEventListener("ended", () => playAt(i + 1));
+  // a song with `cut` moves on at that second instead of playing its whole clip
+  const watchCut = () => { if (i >= 0 && tracks[i].cut && !audio.paused && audio.currentTime >= tracks[i].cut) playAt(i + 1); };
+  audio.addEventListener("timeupdate", watchCut);
+  setInterval(watchCut, 100); // timeupdate only fires ~4 times a second
   audio.addEventListener("error", () => { if (i >= 0 && audio.src) onError?.(i); });
 
   // synchronous on purpose: play() must run inside the click, or the browser blocks the sound
