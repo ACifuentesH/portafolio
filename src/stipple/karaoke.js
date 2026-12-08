@@ -12,7 +12,7 @@ export const SONGS = [
   { id: "4TBHfv2isYco3fNKjQ8oSI", title: "NAN CHUN", artist: "SE SO NEON", dur: 229493, bpm: 96, previewAt: 148.0, bg: "#f2c230", ink: "#3b2a14", fixed: true },
   { id: "0Tz4SUJBcaw7F90HfZXmyy", title: "brand new chanel$", artist: "Slayyyter", dur: 238505, bpm: 126, previewAt: 75, bg: "#13060a", ink: "#22e3f0", fixed: true,
     // held notes: the word is drawn stretched (IIIIIII'M) and its letters light up across the note
-    holds: [{ line: "I'M HOLDING", word: 0, dur: 2.4, stretch: 7 }] },
+    holds: [{ line: "I'M HOLDING", word: 0, dur: 2.4, stretch: 7 }, { line: "I WONDER IF YOU", word: 3, dur: 1.5, stretch: 3, letter: "O" }] },
   // ballet pink (video) + the sky blue of the album cover
   { id: "4LfCY65LvojKjWEnU7fNN4", title: "stupid song", artist: "Olivia Rodrigo", dur: 209680, bpm: 128, previewAt: 49.75, bg: "#f6c9d8", ink: "#5f93bf", fixed: true, video: "/stipple/video/stupid-song.mp4" },
 ];
@@ -83,7 +83,7 @@ export function lyricClock(song, lyr, posMs, durMs) {
   let held = 0, hw = -1;
   if (hold) {
     hw = hold.word || 0; held = (hold.dur * bpm) / 60;
-    words[hw] = stretchWord(words[hw], hold.stretch || 7);
+    words[hw] = stretchWord(words[hw], hold.stretch || 7, hold.letter);
   }
   const text = words.join(" ");
   // words light up one after another on the beat, at singing pace (never slower than ~0.45 s a word)
@@ -109,9 +109,10 @@ export function lyricClock(song, lyr, posMs, durMs) {
 const CJK = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/;
 
 // "I'M" -> "IIIIIII'M": repeat the word's last vowel (or its first letter) so a long sung note reads long
-function stretchWord(w, k) {
+// (letter picks which one: "YOU" + "O" -> "YOOOU")
+function stretchWord(w, k, letter) {
   const m = [...w.matchAll(/[AEIOUYaeiouy]/g)].pop();
-  const at = m ? m.index : 0;
+  const at = letter && w.toUpperCase().includes(letter.toUpperCase()) ? w.toUpperCase().indexOf(letter.toUpperCase()) : m ? m.index : 0;
   return w.slice(0, at) + w[at].repeat(k) + w.slice(at + 1);
 }
 
