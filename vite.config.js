@@ -8,6 +8,7 @@ export default {
         main: resolve(root, "index.html"),
         syria: resolve(root, "syria/index.html"),
         fish: resolve(root, "fish/index.html"), stipple: resolve(root, "stipple/index.html"),
+        tattoo: resolve(root, "tattoo/index.html"),
       },
     },
   },

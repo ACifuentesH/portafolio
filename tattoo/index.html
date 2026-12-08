@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tattoo me</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gochi+Hand&display=swap">
+<link rel="preload" href="/tattoo/arm.mp4" as="video" type="video/mp4">
+<link rel="stylesheet" href="/src/tattoo/style.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <!-- "boiling" line: a small displacement that re-rolls a few times a second -->
+  <filter id="boil" x="-5%" y="-5%" width="110%" height="110%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="1"/>
+    <feDisplacementMap in="SourceGraphic" scale="3.2"/>
+  </filter>
+</svg>
+<main class="studio">
+  <header class="note">
+    <h1>tattoo me</h1>
+    <p>grab the machine ✶ dip it in ink ✶ draw on my arm</p>
+    <button id="mute" type="button">sound on</button>
+  </header>
+  <figure class="arm">
+    <video id="arm" src="/tattoo/arm.mp4" poster="/tattoo/arm.jpg" muted loop playsinline preload="auto" aria-label="My forearm, seen from above"></video>
+    <canvas id="ink" aria-hidden="true"></canvas>
+    <p class="hint">pick up the machine first →</p>
+  </figure>
+  <section id="tray" class="tray" aria-label="Tattoo tray: machine, inks, needles"></section>
+</main>
+<div id="machine" class="cursor" aria-hidden="true"></div>
+<script type="module" src="/src/tattoo/main.js"></script>
+</body>
+</html>

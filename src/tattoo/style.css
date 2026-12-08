@@ -1,0 +1,70 @@
+:root{--paper:#f4f0e6;--line:#141414;--ink:#141414}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--paper);color:var(--line);font-family:"Gochi Hand",cursive;overflow:hidden;-webkit-tap-highlight-color:transparent}
+body{background-image:radial-gradient(rgba(0,0,0,.05) 1px,transparent 1.2px);background-size:7px 7px}
+
+/* ---------- layout: the arm and the tray side by side; on portrait screens, the tray under the arm ---------- */
+.studio{height:100svh;display:grid;grid-template-columns:auto auto;justify-content:center;align-items:center;gap:clamp(20px,4vw,64px);padding:72px 28px 24px}
+.note{position:fixed;left:28px;top:16px;z-index:2;display:flex;align-items:baseline;gap:18px;flex-wrap:wrap}
+.note h1{margin:0;font-size:40px;font-weight:400;line-height:1;letter-spacing:.02em}
+.note p{margin:0;font-size:20px}
+#mute{font:inherit;font-size:17px;background:none;border:2px solid var(--line);border-radius:999px;padding:2px 12px;cursor:pointer;color:inherit}
+
+.arm{position:relative;margin:0;height:calc(100svh - 110px);aspect-ratio:464/832;border-radius:18px;overflow:visible;touch-action:none;user-select:none;-webkit-user-select:none}
+.arm video,.arm canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:18px}
+.arm video{object-fit:fill;background:#999}
+/* ink sits in the skin: multiplied onto the video, a touch soft */
+.arm canvas{mix-blend-mode:multiply;filter:blur(.35px) saturate(1.05);pointer-events:none}
+.arm .frame{position:absolute;inset:-10px;width:calc(100% + 20px);height:calc(100% + 20px);pointer-events:none;overflow:visible}
+.hint{position:absolute;right:-8px;top:38%;margin:0;transform:translateX(100%) rotate(-4deg);font-size:24px;opacity:0;pointer-events:none;white-space:nowrap}
+.arm.nudge .hint{animation:hint 2.2s ease}
+@keyframes hint{10%,70%{opacity:1}100%{opacity:0}}
+
+.tray{height:calc(100svh - 110px);display:flex;align-items:center}
+.tray-svg{height:100%;width:auto;max-width:100%;overflow:visible}
+
+/* ---------- scribbles ---------- */
+.tray-svg,.cursor svg,.arm .frame{filter:url(#boil)}
+.tray-svg path,.cursor path,.arm .frame path{fill:none;stroke:var(--line);stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}
+.tray-svg .thin{stroke-width:2}
+.tray-svg text{fill:var(--line);font-family:"Gochi Hand",cursive}
+.tray-svg .hit,.cursor .hit{fill:transparent;stroke:none}
+.tray-svg .ink path{stroke:currentColor;stroke-width:4.2}
+.tray-svg .fill-black path{stroke-width:4}
+.tray-svg .pink path{stroke:#f06aa7;stroke-width:5}
+.tray-svg .soap path{stroke:#43b05c;stroke-width:5;opacity:.75}
+.tray-svg .tool{cursor:pointer}
+.tray-svg .tool:hover>path,.tray-svg .tool:hover>g>path{stroke-width:4}
+.tray-svg .pick{opacity:0;transition:opacity .2s}
+.tray-svg .on .pick{opacity:1}
+.tray-svg .pick path{stroke-dasharray:6 9}
+.tray-svg .cap.dip .ink{animation:dip .45s ease}
+@keyframes dip{40%{transform:scale(1.25)}}
+.tray-svg .ink{transform-box:fill-box;transform-origin:center}
+.tray-svg .slot{opacity:0}
+.holding .tray-svg .slot{opacity:1}
+.tray-svg .slot path{stroke-dasharray:4 10;stroke-width:2}
+.holding .tray-svg .machine-home>:not(.hit){opacity:0}
+
+/* ---------- the machine in your hand ---------- */
+.cursor{position:fixed;left:0;top:0;z-index:5;pointer-events:none;display:none;will-change:transform}
+.holding .cursor{display:block}
+.holding,.holding *{cursor:none!important}
+.cursor svg{position:absolute;width:320px;left:-11.9px;top:-83px;overflow:visible}
+.cursor .tip{fill:var(--ink);stroke:none}
+.cursor svg{animation:idle .09s steps(2) infinite}
+.buzzing .cursor svg{animation:buzz .03s steps(2) infinite}
+@keyframes idle{50%{translate:.4px -.3px}}
+@keyframes buzz{50%{translate:1.2px -.9px}}
+
+/* ---------- portrait screens (phones): arm on top, wide tray below ---------- */
+@media (max-aspect-ratio:1/1),(max-width:760px){
+  .studio{grid-template-columns:1fr;grid-template-rows:auto auto;justify-items:center;align-content:start;gap:18px;padding:96px 12px 12px}
+  .note{left:14px;top:10px;gap:4px 12px}
+  .note h1{font-size:30px}.note p{font-size:16px;flex-basis:100%;order:3}
+  /* the arm takes whatever height is left once the header and the wide tray (900:470) fit */
+  .arm{height:min(calc(100svh - 126px - min(100vw - 24px, 620px) * 470 / 900),calc((100vw - 24px) * 832 / 464))}
+  .tray{height:auto;width:min(100%,620px)}
+  .tray-svg{width:100%;height:auto}
+  .hint{right:auto;left:50%;top:auto;bottom:10px;transform:translateX(-50%) rotate(-3deg);background:var(--paper);padding:0 10px;border-radius:8px}
+}
