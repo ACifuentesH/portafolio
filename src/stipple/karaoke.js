@@ -10,7 +10,7 @@ export const SONGS = [
   { id: "15U5RHzuLMPNFThQqfKL0U", title: "COLMILLO", artist: "Tainy, J Balvin, Young Miko, Jowell & Randy", lyricsArtist: "Tainy", dur: 265999, bpm: 124, previewAt: 180.25, bg: "#202932", ink: "#b88f8a", fixed: true },
   { id: "5MffAkbuTPBqRdPuPzaEb5", title: "Prom", artist: "SZA", dur: 196120, bpm: 120, previewAt: 61, bg: "#1a3932", ink: "#dee4c7", fixed: true },
   { id: "4TBHfv2isYco3fNKjQ8oSI", title: "NAN CHUN", artist: "SE SO NEON", dur: 229493, bpm: 96, previewAt: 148.0, bg: "#f2c230", ink: "#3b2a14", fixed: true },
-  { id: "0Tz4SUJBcaw7F90HfZXmyy", title: "brand new chanel$", artist: "Slayyyter", dur: 238505, bpm: 126, previewAt: 75.6, bg: "#13060a", ink: "#22e3f0", fixed: true,
+  { id: "0Tz4SUJBcaw7F90HfZXmyy", title: "brand new chanel$", artist: "Slayyyter", dur: 238505, bpm: 126, previewAt: 75, bg: "#13060a", ink: "#22e3f0", fixed: true,
     // held notes: the word is drawn stretched (IIIIIII'M) and its letters light up across the note
     holds: [{ line: "I'M HOLDING", word: 0, dur: 2.4, stretch: 7 }] },
   // ballet pink (video) + the sky blue of the album cover
@@ -96,8 +96,17 @@ export function lyricClock(song, lyr, posMs, durMs) {
     if (into < held) return { beats, text, step: 0, reveal: hw + Math.max(0.05, into / held) };
     return { beats, text, step: 0, reveal: Math.min(n, hw + 2 + Math.floor((into - held) / perWord)) };
   }
+  // Korean / Japanese / Chinese: one syllable is one sung note, so light the line syllable by syllable
+  if (CJK.test(text)) {
+    const units = words.reduce((a, w) => a + [...w].length, 0);
+    const perUnit = Math.max(0.25, Math.min(((end - start) * 0.85) / units, (0.6 * bpm) / 60));
+    let k = Math.min(units, 1 + Math.floor(inLine / perUnit)), r = 0;
+    for (const w of words) { const len = [...w].length; if (k >= len) { k -= len; r++; } else { r += k ? (k - 0.5) / len : 0; break; } }
+    return { beats, text, step: 0, reveal: r };
+  }
   return { beats, text, step: 0, reveal: Math.min(n, 1 + Math.floor(inLine / perWord)) };
 }
+const CJK = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/;
 
 // "I'M" -> "IIIIIII'M": repeat the word's last vowel (or its first letter) so a long sung note reads long
 function stretchWord(w, k) {

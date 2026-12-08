@@ -133,7 +133,7 @@ export function stippleFlow(canvas, params = {}) {
       for (const wd of ln) {
         const k = n++, part = reveal - k; // 0..1 inside the word = a held note lighting up letter by letter
         ctx.globalAlpha = part >= 1 ? 1 : 0.16; ctx.fillText(wd, x, top + li * lh);
-        if (part > 0 && part < 1) { ctx.globalAlpha = 1; ctx.fillText(wd.slice(0, Math.max(1, Math.ceil(part * wd.length))), x, top + li * lh); }
+        if (part > 0 && part < 1) { ctx.globalAlpha = 1; ctx.fillText([...wd].slice(0, Math.max(1, Math.ceil(part * [...wd].length))).join(""), x, top + li * lh); }
         x += ctx.measureText(wd).width + sp;
       }
     });
