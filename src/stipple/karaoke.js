@@ -12,7 +12,7 @@ export const SONGS = [
   { id: "4TBHfv2isYco3fNKjQ8oSI", title: "NAN CHUN", artist: "SE SO NEON", dur: 229493, bpm: 96, previewAt: 148.0, bg: "#f2c230", ink: "#3b2a14", fixed: true },
   { id: "0Tz4SUJBcaw7F90HfZXmyy", title: "brand new chanel$", artist: "Slayyyter", dur: 238505, bpm: 126, previewAt: 75, bg: "#13060a", ink: "#22e3f0", fixed: true,
     // held notes: the word is drawn stretched (IIIIIII'M) and its letters light up across the note
-    holds: [{ line: "I'M HOLDING", word: 0, dur: 2.4, stretch: 7 }, { line: "I WONDER IF YOU", word: 3, dur: 1.5, stretch: 3, letter: "O" }] },
+    holds: [{ line: "I'M HOLDING", word: 0, dur: 2.4, stretch: 7 }, { line: "I WONDER IF YOU", word: 3, dur: 1.5, stretch: 2, letter: "O" }] },
   // ballet pink (video) + the sky blue of the album cover
   { id: "4LfCY65LvojKjWEnU7fNN4", title: "stupid song", artist: "Olivia Rodrigo", dur: 209680, bpm: 128, previewAt: 49.75, bg: "#f6c9d8", ink: "#5f93bf", fixed: true, video: "/stipple/video/stupid-song.mp4" },
 ];
