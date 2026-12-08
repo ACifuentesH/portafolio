@@ -7,10 +7,12 @@ export const SONGS = [
   // bpm: published figures (Beatport / SongBPM / Hooktheory); NAN CHUN measured from the audio (none published).
   // previewAt: where Spotify's public preview starts inside the full song (s), found by recognising
   // the sung words in each preview and matching them to the synced lyrics.
-  { id: "15U5RHzuLMPNFThQqfKL0U", title: "COLMILLO", artist: "Tainy, J Balvin, Young Miko, Jowell & Randy", lyricsArtist: "Tainy", dur: 265999, bpm: 124, previewAt: 179.4, bg: "#f2b8c6", ink: "#14181b", fixed: true },
-  { id: "5MffAkbuTPBqRdPuPzaEb5", title: "Prom", artist: "SZA", dur: 196120, bpm: 120, previewAt: 60.9, bg: "#6f9440", ink: "#f8f6fa", fixed: true },
+  { id: "15U5RHzuLMPNFThQqfKL0U", title: "COLMILLO", artist: "Tainy, J Balvin, Young Miko, Jowell & Randy", lyricsArtist: "Tainy", dur: 265999, bpm: 124, previewAt: 180.25, bg: "#202932", ink: "#b88f8a", fixed: true },
+  { id: "5MffAkbuTPBqRdPuPzaEb5", title: "Prom", artist: "SZA", dur: 196120, bpm: 120, previewAt: 61, bg: "#1a3932", ink: "#dee4c7", fixed: true },
   { id: "4TBHfv2isYco3fNKjQ8oSI", title: "NAN CHUN", artist: "SE SO NEON", dur: 229493, bpm: 96, previewAt: 148.0, bg: "#f2c230", ink: "#3b2a14", fixed: true },
-  { id: "0Tz4SUJBcaw7F90HfZXmyy", title: "brand new chanel$", artist: "Slayyyter", dur: 238505, bpm: 126, previewAt: 75.6, bg: "#0b0d1a", ink: "#22e3f0", fixed: true },
+  { id: "0Tz4SUJBcaw7F90HfZXmyy", title: "brand new chanel$", artist: "Slayyyter", dur: 238505, bpm: 126, previewAt: 75.6, bg: "#13060a", ink: "#22e3f0", fixed: true,
+    // held notes: the word is drawn stretched (IIIIIII'M) and its letters light up across the note
+    holds: [{ line: "I'M HOLDING", word: 0, dur: 2.4, stretch: 7 }] },
   // ballet pink (video) + the sky blue of the album cover
   { id: "4LfCY65LvojKjWEnU7fNN4", title: "stupid song", artist: "Olivia Rodrigo", dur: 209680, bpm: 128, previewAt: 49.75, bg: "#f6c9d8", ink: "#5f93bf", fixed: true, video: "/stipple/video/stupid-song.mp4" },
 ];
@@ -69,15 +71,39 @@ export function lyricClock(song, lyr, posMs, durMs) {
     if (i < 0) return { beats, text: song.title, step: 0, reveal: 99 }; // intro, before the first line
     const n = L[i].text.split(/\s+/).length;
     // a line stays at most the time it takes to sing it (~0.45 s a word) + 3 s, so it never hangs through a long gap
-    const next = Math.min(L[i + 1]?.t ?? Infinity, L[i].t + n * 450 + 3000);
+    const hl = song.holds?.find((h) => L[i].text.toUpperCase().startsWith(h.line.toUpperCase()));
+    const next = Math.min(L[i + 1]?.t ?? Infinity, L[i].t + n * 450 + 3000 + (hl ? hl.dur * 1000 : 0));
     // instrumental gap (empty line) or the line is over: no words, just the dots
     if (!L[i].text || posMs > next) return { beats, text: "", step: 0, reveal: 0 };
     start = (L[i].t / 60000) * bpm; end = (next / 60000) * bpm;
   }
-  const text = L[i].text, inLine = Math.max(0, beats - start), n = text.split(/\s+/).length;
+  let words = L[i].text.split(/\s+/), inLine = Math.max(0, beats - start), n = words.length;
+  // a held note (song.holds): stretch the word's vowel and light its letters up over the note's length
+  const hold = !preview && song.holds?.find((h) => L[i].text.toUpperCase().startsWith(h.line.toUpperCase()));
+  let held = 0, hw = -1;
+  if (hold) {
+    hw = hold.word || 0; held = (hold.dur * bpm) / 60;
+    words[hw] = stretchWord(words[hw], hold.stretch || 7);
+  }
+  const text = words.join(" ");
   // words light up one after another on the beat, at singing pace (never slower than ~0.45 s a word)
-  const perWord = Math.max(0.5, Math.min(((end - start) * 0.8) / n, (0.45 * bpm) / 60));
+  const perWord = Math.max(0.5, Math.min(((end - start - held) * 0.8) / Math.max(1, n - (hold ? 1 : 0)), (0.45 * bpm) / 60));
+  if (hold) {
+    const before = hw * perWord; // words sung before the held one
+    if (inLine < before) return { beats, text, step: 0, reveal: 1 + Math.floor(inLine / perWord) };
+    const into = inLine - before;
+    // fractional reveal: the held word is lit letter by letter while the note lasts
+    if (into < held) return { beats, text, step: 0, reveal: hw + Math.max(0.05, into / held) };
+    return { beats, text, step: 0, reveal: Math.min(n, hw + 2 + Math.floor((into - held) / perWord)) };
+  }
   return { beats, text, step: 0, reveal: Math.min(n, 1 + Math.floor(inLine / perWord)) };
+}
+
+// "I'M" -> "IIIIIII'M": repeat the word's last vowel (or its first letter) so a long sung note reads long
+function stretchWord(w, k) {
+  const m = [...w.matchAll(/[AEIOUYaeiouy]/g)].pop();
+  const at = m ? m.index : 0;
+  return w.slice(0, at) + w[at].repeat(k) + w.slice(at + 1);
 }
 
 // ---------- palette from the cover ----------

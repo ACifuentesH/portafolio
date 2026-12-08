@@ -130,7 +130,12 @@ export function stippleFlow(canvas, params = {}) {
     lines.forEach((ln, li) => {
       const lw = ln.reduce((a, wd) => a + ctx.measureText(wd).width, 0) + sp * (ln.length - 1);
       let x = cx - lw / 2;
-      for (const wd of ln) { ctx.globalAlpha = n++ < reveal ? 1 : 0.16; ctx.fillText(wd, x, top + li * lh); x += ctx.measureText(wd).width + sp; }
+      for (const wd of ln) {
+        const k = n++, part = reveal - k; // 0..1 inside the word = a held note lighting up letter by letter
+        ctx.globalAlpha = part >= 1 ? 1 : 0.16; ctx.fillText(wd, x, top + li * lh);
+        if (part > 0 && part < 1) { ctx.globalAlpha = 1; ctx.fillText(wd.slice(0, Math.max(1, Math.ceil(part * wd.length))), x, top + li * lh); }
+        x += ctx.measureText(wd).width + sp;
+      }
     });
     ctx.globalAlpha = 1;
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, tc);
@@ -158,7 +163,7 @@ export function stippleFlow(canvas, params = {}) {
     const shift = Math.round(P.shift * 100) / 100;
     const font = P.fontFamily + ", system-ui, sans-serif";
     if (c && c.box) {
-      const box = c.box.map((v) => Math.round(v * 200) / 200), key = "L|" + src + "|" + c.reveal + "|" + box + "|" + font + "|" + TH;
+      const box = c.box.map((v) => Math.round(v * 200) / 200), key = "L|" + src + "|" + Math.round(c.reveal * 40) / 40 + "|" + box + "|" + font + "|" + TH;
       if (key !== texKey) { texKey = key; drawLyric(src.trim(), c.reveal, box, font); }
     } else {
       const key = src + "|" + step + "|" + per + "|" + font + "|" + TH + "|" + shift;
