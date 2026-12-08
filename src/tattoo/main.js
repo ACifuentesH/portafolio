@@ -1,13 +1,15 @@
-// Tattoo me: pick up the machine from the tray, dip it in ink and draw on the arm in the video.
-// The forearm's movement was tracked offline (track.json: one 2D transform per video frame, relative to
-// the first frame), so whatever you draw is stored "on the skin" and moves with the arm.
+// Tattoo me: pick up the machine from the tray, dip it in ink and draw on my arm.
+// The arm is line art traced from a video of it, frame by frame (lines.json: the arm's outline per frame).
+// The forearm's movement was tracked too (track.json: one 2D transform per frame, relative to the first),
+// so whatever you draw is stored "on the skin" and moves with the arm.
 import track from "./track.json";
+import lines from "./lines.json";
 import { INKS, NEEDLES, machine, traySvg } from "./tray.js";
-import { rng, rect } from "./scribble.js";
+import { rng } from "./scribble.js";
 
 const $ = (s, el = document) => el.querySelector(s);
 const AW = track.w, AH = track.h, FRAMES = track.frames.length;
-const video = $("#arm"), box = $(".arm"), canvas = $("#ink"), ctx = canvas.getContext("2d");
+const box = $(".arm"), canvas = $("#ink"), ctx = canvas.getContext("2d");
 const trayHost = $("#tray"), cursor = $("#machine");
 
 // ---------- state ----------
@@ -45,29 +47,69 @@ const toArm = (px, py) => { // screen point inside the video box -> first-frame 
   return [(d * x - b * y) / det, (-c * x + a * y) / det];
 };
 
-// ---------- drawing the ink over the video, every video frame ----------
+// ---------- the arm, drawn as a scribble ----------
+// the video ran forwards then backwards (boomerang); the outlines were traced on the forward half
+const outline = (k) => lines[k < lines.length ? k : 2 * (lines.length - 1) - k];
+let boil = 0; // the line wobble re-rolls a few times a second, like the tray's
+const wobblyPath = (flat, seed, amp = 1.1, closed = true) => {
+  const r = rng(seed), n = flat.length / 2, p = [];
+  for (let i = 0; i < n; i++) p.push([flat[2 * i] + (r() - 0.5) * amp, flat[2 * i + 1] + (r() - 0.5) * amp]);
+  const path = new Path2D(), mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  let m = closed ? mid(p[n - 1], p[0]) : p[0]; path.moveTo(...m);
+  for (let i = closed ? 0 : 1; i < n; i++) { const q = mid(p[i], p[(i + 1) % n]); path.quadraticCurveTo(p[i][0], p[i][1], ...(closed || i < n - 1 ? q : p[i])); }
+  if (closed) path.closePath();
+  return path;
+};
+// the bracelet (a chain across the wrist) and the hoodie's cuff, in first-frame pixels
+const chain = Array.from({ length: 10 }, (_, i) => [182 + i * 12.6, 338 + i * 1]);
+const cuff = [88, 750, 150, 738, 230, 734, 300, 740, 356, 752, 368, 790, 374, 832];
+const cuffLeft = [88, 750, 80, 790, 72, 832];
+
+// ---------- every frame: the arm's lines, then the ink on its skin ----------
 const fit = () => {
   const r = box.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
   state.scale = r.width / AW; canvas.width = Math.round(r.width * dpr); canvas.height = Math.round(r.height * dpr);
 };
+const LINE = "#141414", PAPER = getComputedStyle(document.documentElement).getPropertyValue("--paper").trim() || "#f4f0e6";
 const render = () => {
-  const dpr = canvas.width / (AW * state.scale), [a, b, tx, c, d, ty] = M(), now = performance.now();
+  const dpr = canvas.width / (AW * state.scale), now = performance.now(), px = 1 / state.scale; // px: one screen pixel in arm units
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height);
-  ctx.setTransform(dpr * state.scale, 0, 0, dpr * state.scale, 0, 0); ctx.transform(a, c, b, d, tx, ty);
+  ctx.setTransform(dpr * state.scale, 0, 0, dpr * state.scale, 0, 0);
+  ctx.lineCap = ctx.lineJoin = "round"; ctx.strokeStyle = LINE;
+  // the arm itself: just its outline
+  const shapes = outline(state.frame).map((f, i) => wobblyPath(f, boil * 31 + i));
+  ctx.lineWidth = 2.8 * px; shapes.forEach((p) => ctx.stroke(p));
+  // everything else moves with the forearm
+  const [a, b, tx, c, d, ty] = M();
+  ctx.save(); ctx.transform(a, c, b, d, tx, ty);
+  // ink in the skin, clipped to the forearm
   ctx.save(); ctx.clip(poly);
-  // fresh ink: the skin around new lines is red for a few seconds
-  for (const st of strokes) {
+  for (const st of strokes) { // fresh ink: the skin around new lines is red for a few seconds
     const age = st.done ? (now - st.done) / 5000 : 0; if (age >= 1) continue;
-    ctx.save(); ctx.globalAlpha = 0.34 * (1 - age); ctx.filter = "blur(2.5px)"; ctx.strokeStyle = "#d9423b"; ctx.lineWidth = NEEDLES[st.needle].w + 7; ctx.lineCap = ctx.lineJoin = "round";
+    ctx.save(); ctx.globalAlpha = 0.3 * (1 - age); ctx.filter = "blur(2.5px)"; ctx.strokeStyle = "#e0564e"; ctx.lineWidth = NEEDLES[st.needle].w + 7;
     ctx.beginPath(); st.pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke(); ctx.restore();
   }
   ctx.drawImage(skin, 0, 0, AW, AH);
   ctx.restore();
+  // bracelet: a chain of little links
+  const r = rng(boil * 7 + 3); ctx.lineWidth = 2.2 * px;
+  chain.forEach(([x, y], i) => { ctx.beginPath(); ctx.ellipse(x + (r() - 0.5), y + (r() - 0.5), i % 2 ? 7 : 6, i % 2 ? 3.2 : 4.6, 0.08, 0, 6.6); ctx.stroke(); });
+  // hoodie cuff over the end of the arm
+  const cuffPath = wobblyPath(cuff, boil * 13 + 5, 1.4, false), left = wobblyPath(cuffLeft, boil * 17 + 6, 1.4, false);
+  const body = new Path2D(cuffPath); body.lineTo(72, 832); body.lineTo(88, 750);
+  ctx.fillStyle = PAPER; ctx.fill(body); // hides the arm's end
+  ctx.lineWidth = 2.8 * px; ctx.stroke(cuffPath); ctx.stroke(left);
+  ctx.lineWidth = 1.8 * px; [[120, 770, 170, 800], [220, 765, 250, 805], [300, 772, 330, 812]].forEach(([x1, y1, x2, y2], i) => { ctx.beginPath(); ctx.moveTo(x1, y1 + (r() - 0.5)); ctx.quadraticCurveTo((x1 + x2) / 2 + 8, (y1 + y2) / 2, x2, y2); ctx.stroke(); });
+  ctx.restore();
 };
-const onFrame = (_, meta) => { state.frame = Math.min(FRAMES - 1, Math.round(meta.mediaTime * track.fps) % FRAMES); render(); video.requestVideoFrameCallback(onFrame); };
-if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(onFrame);
-else { const loop = () => { state.frame = Math.min(FRAMES - 1, Math.round(video.currentTime * track.fps) % FRAMES); render(); requestAnimationFrame(loop); }; loop(); }
-video.play().catch(() => addEventListener("pointerdown", () => video.play(), { once: true }));
+// the drawing moves "on twos" (15 frames a second), like hand-drawn animation
+const FRAMES_PER_S = 15, t0 = performance.now();
+const loop = (now) => {
+  const k = Math.floor(((now - t0) / 1000) * FRAMES_PER_S) * 2 % FRAMES;
+  if (k !== state.frame || state.drawing || now - (state.lastRender || 0) > 120) { state.frame = k; state.lastRender = now; render(); }
+  requestAnimationFrame(loop);
+};
+requestAnimationFrame(loop);
 
 // ---------- the tray ----------
 const wide = matchMedia("(max-aspect-ratio: 1/1), (max-width: 760px)");
@@ -145,9 +187,7 @@ $("#mute").addEventListener("click", (e) => { const m = sound.toggle(); e.curren
 
 // ---------- the scribbles boil: the line wobble changes a few times a second, like hand-drawn animation ----------
 const turb = $("#boil feTurbulence"); let seed = 0;
-setInterval(() => turb.setAttribute("seed", (seed = (seed + 1) % 4) + 1), 130);
+setInterval(() => { turb.setAttribute("seed", (seed = (seed + 1) % 4) + 1); boil = seed; }, 130);
 
-// a hand-drawn frame around the video
-box.insertAdjacentHTML("beforeend", `<svg class="frame" viewBox="-10 -10 ${AW + 20} ${AH + 20}" aria-hidden="true"><path d="${rect(-4, -4, AW + 8, AH + 8, 20, 9, 3)}"/></svg>`);
 buildTray(); fit(); repaintSkin(); render();
 new ResizeObserver(() => { fit(); render(); }).observe(box);

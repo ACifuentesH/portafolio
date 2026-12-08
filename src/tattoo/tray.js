@@ -12,7 +12,7 @@ export const INKS = [
 export const NEEDLES = { liner: { w: 3.2, a: 0.95 }, shader: { w: 9, a: 0.38 } };
 
 const P = (d, cls = "") => `<path d="${d}"${cls ? ` class="${cls}"` : ""}/>`;
-const label = (x, y, t, size = 22, anchor = "middle") => `<text x="${x}" y="${y}" font-size="${size}" text-anchor="${anchor}">${t}</text>`;
+const label = (x, y, t, size = 30, anchor = "middle") => `<text x="${x}" y="${y}" font-size="${size}" text-anchor="${anchor}">${t}</text>`;
 const hit = (shape) => shape.replace(/^<(\w+)/, '<$1 class="hit"'); // invisible, generous click area
 
 // ---------- the machine (also used as the cursor): needle tip at (0,0), body going right ----------
@@ -65,16 +65,16 @@ const items = {
     <g class="slot">${P(rect(46, 40, 210, 320, 14, 114, 2))}</g>
     <g data-act="machine" class="tool machine-home" transform="translate(84 330) rotate(-62)">
       ${hit(`<rect x="-14" y="-34" width="380" height="68" rx="20"/>`)}${machine()}</g>
-    ${label(150, 440, "grab me ✶", 24)}</g>`,
+    ${label(150, 446, "grab me", 34)}</g>`,
   liner: () => `<g data-act="needle" data-needle="liner" class="tool needle">
     ${hit(`<rect x="-4" y="-4" width="232" height="76" rx="10"/>`)}
     ${P(rect(0, 0, 224, 68, 10, 121))}${P(rect(18, 24, 110, 20, 10, 122, 1.2))}${P(line(128, 34, 150, 34, 123, 0.4))}
-    ${label(184, 43, "liner", 20)}<g class="pick">${P(rect(-8, -8, 240, 84, 14, 124, 2))}</g></g>`,
+    ${label(178, 45, "liner", 30)}<g class="pick">${P(rect(-8, -8, 240, 84, 14, 124, 2))}</g></g>`,
   shader: () => `<g data-act="needle" data-needle="shader" class="tool needle">
     ${hit(`<rect x="-4" y="-4" width="232" height="76" rx="10"/>`)}
     ${P(rect(0, 0, 224, 68, 10, 131))}${P(rect(18, 20, 110, 28, 12, 132, 1.2))}
     ${P(line(128, 28, 150, 28, 133, 0.4))}${P(line(128, 34, 152, 34, 134, 0.4))}${P(line(128, 40, 150, 40, 135, 0.4))}
-    ${label(186, 43, "shader", 19)}<g class="pick">${P(rect(-8, -8, 240, 84, 14, 136, 2))}</g></g>`,
+    ${label(180, 45, "shader", 28)}<g class="pick">${P(rect(-8, -8, 240, 84, 14, 136, 2))}</g></g>`,
 };
 
 const at = (x, y, svg, s = 1, rot = 0) => `<g transform="translate(${x} ${y})${rot ? ` rotate(${rot})` : ""}${s !== 1 ? ` scale(${s})` : ""}">${svg}</g>`;
