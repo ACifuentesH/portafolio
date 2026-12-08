@@ -3,17 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Stipple Flow</title>
+<title>Karaoke</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&display=swap">
+<link rel="preconnect" href="https://p.scdn.co" crossorigin>
+<link rel="preconnect" href="https://lrclib.net" crossorigin>
 <link rel="stylesheet" href="/src/stipple/style.css">
 </head>
 <body>
 <main class="stage" id="stage">
-  <canvas id="sf" aria-label="Stipple Flow animation"></canvas>
+  <canvas id="sf" aria-label="Lyrics of the song that is playing, drawn in dots"></canvas>
 </main>
-<aside class="side" id="side">
+<aside class="side playing" id="side">
   <div class="k-panel">
     <h1 class="k-title" id="kTitle" aria-label="Karaoke"></h1>
     <p class="k-sub">Select your songs</p>
@@ -32,19 +34,14 @@
 <div class="np"></div>
 <button class="knob" id="knob" aria-expanded="false" aria-controls="panel">EDIT</button>
 <form class="panel" id="panel" hidden>
-  <label><span>Text</span><input name="text" maxlength="24"></label>
-  <label><span>Intro background</span><input name="backgroundColor" type="color"></label>
-  <label><span>Intro ink</span><input name="ink" type="color"></label>
-  <label><span>Letters per line</span><input name="perLine" type="range" min="2" max="9" step="1"></label>
-  <label><span>Speed</span><input name="speed" type="range" min="0.3" max="1.5" step="0.05"></label>
   <label><span>Flow</span><input name="flow" type="range" min="0" max="3" step="0.05"></label>
   <label><span>Grain</span><input name="grain" type="range" min="0.3" max="2" step="0.05"></label>
   <label><span>Blur</span><input name="blur" type="range" min="0" max="2" step="0.05"></label>
   <fieldset class="songfs">
-    <legend>Song colours · <b id="songName">elige una canción</b></legend>
+    <legend>Song colours · <b id="songName"></b></legend>
     <label><span>Background</span><input id="songBg" type="color" disabled></label>
     <label><span>Ink</span><input id="songInk" type="color" disabled></label>
-    <label title="Second of the full song where Spotify's 30 s preview starts. Move it if the lyrics run early/late."><span>Lyrics sync (s)</span><input id="songAt" type="number" step="0.25" disabled></label>
+    <label title="Second of the full song where Spotify's preview starts. Move it if the lyrics run early/late."><span>Lyrics sync (s)</span><input id="songAt" type="number" step="0.25" disabled></label>
     <div class="songbtns"><button type="button" id="copyColors">COPY JSON</button><button type="button" id="resetColors">RESET</button></div>
   </fieldset>
   <p class="credit">Scene: <a href="https://swishy.ai/templates/stipple-flow-copy" target="_blank" rel="noopener">Stipple Flow, made with Swishy</a></p>

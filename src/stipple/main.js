@@ -1,40 +1,28 @@
 import { stippleFlow, DEFAULTS } from "./scene.js";
 import { karaoke } from "./nowplaying.js";
-import { lighter } from "./karaoke.js";
+import { SONGS, lighter } from "./karaoke.js";
 
-// values can also come from the URL: /stipple/?text=hola&bg=%23ff0000&ink=%23ffffff
-const q = new URLSearchParams(location.search);
-const params = { ...DEFAULTS };
-if (q.get("text")) params.text = q.get("text");
-if (q.get("bg")) params.backgroundColor = q.get("bg");
-if (q.get("ink")) params.ink = q.get("ink");
-
-const canvas = document.getElementById("sf");
-const fit = () => { // render at the size it is shown (capped), like the player's "fill" mode
-  const r = canvas.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
-  const k = Math.min(dpr, 2200 / Math.max(r.width, r.height)); // cap the pixel count on big screens
-  canvas.width = Math.round(r.width * k); canvas.height = Math.round(r.height * k);
-};
+// the page opens straight on the first song, in its colours
+const params = { ...DEFAULTS, backgroundColor: SONGS[0].bg, ink: SONGS[0].ink, shift: 0.6 };
+const root = document.documentElement.style;
 const paint = () => {
-  const r = document.documentElement.style;
-  r.setProperty("--bg", params.backgroundColor); r.setProperty("--ink", params.ink);
-  // accent on the black playlist: whichever song colour reads better on black
-  r.setProperty("--accent", lighter(params.backgroundColor, params.ink));
+  root.setProperty("--bg", params.backgroundColor); root.setProperty("--ink", params.ink);
+  // accent on the dark glass: whichever song colour reads better there
+  root.setProperty("--accent", lighter(params.backgroundColor, params.ink));
 };
-fit(); paint();
+paint();
 
 document.fonts.load(`800 100px "${params.fontFamily}"`).catch(() => {}).finally(() => {
-  const sf = stippleFlow(canvas, params);
-  addEventListener("resize", () => { fit(); sf.draw(); });
+  const sf = stippleFlow(document.getElementById("sf"), params);
+  karaoke({ sf, params, paint });
 
+  // EDIT panel: the look of the dots
   const form = document.getElementById("panel"), knob = document.getElementById("knob");
-  const k = karaoke({ sf, params, paint, demo: q.has("demo") });
   for (const el of form.elements) if (el.name) el.value = params[el.name];
   form.addEventListener("input", (e) => {
     const el = e.target;
     if (!el.name) return; // song colour fields are handled by the karaoke module
-    params[el.name] = el.type === "range" ? +el.value : el.value;
-    sf.set({ [el.name]: params[el.name] }); paint(); if (el.name === "ink") k.refresh();
+    params[el.name] = +el.value; sf.set({ [el.name]: params[el.name] });
   });
   form.addEventListener("submit", (e) => e.preventDefault());
   knob.addEventListener("click", () => { form.hidden = !form.hidden; knob.setAttribute("aria-expanded", String(!form.hidden)); });

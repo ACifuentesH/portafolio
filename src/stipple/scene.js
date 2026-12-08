@@ -1,9 +1,9 @@
 // Stipple Flow (Copy) — scene from Swishy (https://swishy.ai/templates/stipple-flow-copy),
 // Swishy Template Licence v1: free for commercial use in your own products; not for resale as a template.
-// Ported to plain WebGL2: the GLSL `render()` below is the scene's own shader, unchanged; this file supplies
-// the uniforms, the scrolling-letters texture and the 30fps / 240-frame loop the Swishy runtime would.
-export const DEFAULTS = { flow: 1, speed: 0.8, backgroundColor: "#1db954", text: "spotify", ink: "#000000", perLine: 4, grain: 1, blur: 1, size: 1, cycles: 1, shift: 0, fontFamily: "Montserrat" };
-// shift: 0 = letters on the right (original), 1 = centred.  clock(): optional song clock, see below
+// Ported to plain WebGL2 and driven by the song: the lyrics are the letters, the beat moves the dots.
+// Params: colours, flow / grain / blur / size, fontFamily, shift (0 = original layout, 1 = centred),
+// clock() -> { beats, text, reveal, box } or null, video (<video>) + videoMix (0..1).
+export const DEFAULTS = { flow: 1, backgroundColor: "#1db954", ink: "#000000", grain: 1, blur: 1, size: 1, shift: 0, fontFamily: "Montserrat" };
 
 const SCENE_GLSL = `vec2 scr(vec2 uv) { vec2 p = (uv - 0.5) * vec2(u.iResolution.z, 1.0); return vec2(p.x, -p.y) / u.view.x; }
 vec4 render(vec2 uv) {
@@ -91,7 +91,7 @@ const luma = (h) => { const n = parseInt(String(h).slice(1), 16); return (n >> 1
 
 export function stippleFlow(canvas, params = {}) {
   const P = { ...DEFAULTS, ...params };
-  const gl = canvas.getContext("webgl2", { antialias: false });
+  const gl = canvas.getContext("webgl2", { antialias: false, alpha: false, powerPreference: "high-performance" });
   if (!gl) throw new Error("WebGL2 not available");
   const sh = (t, src) => { const s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
   const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(pr); gl.useProgram(pr);
@@ -100,102 +100,113 @@ export function stippleFlow(canvas, params = {}) {
   const U = (n) => gl.getUniformLocation(pr, n);
   const uRes = U("u.iResolution"), uTime = U("u.iTime"), uFx = U("u.fx"), uView = U("u.view"), uBg = U("u.bg"), uInk = U("u.ink"), uVid = U("u.vid");
   gl.uniform1i(U("iChannel0"), 0); gl.uniform1i(U("iChannel1"), 1);
-  // optional background video (P.video = <video>, P.videoMix = 0..1)
-  const vtex = gl.createTexture(); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, vtex);
-  for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255, 255, 255, 255]));
-  gl.activeTexture(gl.TEXTURE0);
-
-  // the letters texture: a 960x540 block of the text, `perLine` letters a row, shifted one letter per step
-  // it follows the screen's shape (960 wide, height to match) so letters never stretch on a non-16:9 screen
-  let TW = 960, TH = 540; const tc = document.createElement("canvas"), ctx = tc.getContext("2d");
-  const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  const texture = (unit) => {
+    const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t);
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+    return t;
+  };
+  texture(1); texture(0); // unit 1: background video, unit 0 (left active): the words
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
-  let texKey = "";
-  // lyrics mode: whole words, wrapped and centred inside a box (uv fractions), lit word by word
-  const drawLyric = (text, reveal, box, font) => {
-    tc.width = TW; tc.height = TH; ctx.clearRect(0, 0, TW, TH); ctx.fillStyle = "#ffffff";
-    ctx.textBaseline = "middle"; ctx.textAlign = "left";
+
+  // ---------- size: sharp, but within what the GPU keeps up with ----------
+  // Starts at the screen's resolution (capped), and steps down if frames start taking too long.
+  let quality = 1;
+  const resize = () => {
+    const r = canvas.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
+    const budget = Math.sqrt(2.4e6 / Math.max(1, r.width * r.height)); // at most ~2.4 Mpx
+    const k = Math.min(dpr, budget) * quality;
+    const w = Math.max(1, Math.round(r.width * k)), h = Math.max(1, Math.round(r.height * k));
+    if (w !== canvas.width || h !== canvas.height) { canvas.width = w; canvas.height = h; }
+  };
+  let slowAvg = 16, checkAt = 0;
+  const watchSpeed = (dt, now) => {
+    if (dt > 1000) return; // tab was in the background
+    slowAvg += (dt - slowAvg) * 0.05;
+    if (now > checkAt && slowAvg > 22 && quality > 0.72) { quality *= 0.85; resize(); checkAt = now + 1500; slowAvg = 16; }
+  };
+
+  // ---------- the words: a texture of the current line, wrapped and centred in a box ----------
+  // The layout (font size, line breaks) is measured once per line; lighting the next word only repaints.
+  let TW = 960, TH = 540, texKey = "", layout = null, layoutKey = "";
+  const tc = document.createElement("canvas"), ctx = tc.getContext("2d");
+  const measure = (text, box, font) => {
     const words = text.split(/\s+/).filter(Boolean), bw = (box[1] - box[0]) * TW, bh = (box[3] - box[2]) * TH;
-    let fs = Math.min(TH / 3.2, bh), lines;
+    let fs = Math.min(TH / 3.2, bh), lines = [[]];
     for (; fs > 8; fs *= 0.93) {
       ctx.font = "800 " + fs + "px " + font;
       const sp = ctx.measureText(" ").width; lines = [[]]; let w = 0, ok = true;
       for (const wd of words) {
         const ww = ctx.measureText(wd).width; if (ww > bw) { ok = false; break; }
         if (w && w + sp + ww > bw) { lines.push([]); w = 0; }
-        lines[lines.length - 1].push(wd); w += (w ? sp : 0) + ww;
+        lines[lines.length - 1].push({ wd, ww }); w += (w ? sp : 0) + ww;
       }
       if (ok && lines.length * fs * 1.02 <= bh) break;
     }
-    const lh = fs * 1.02, cx = (box[0] + box[1]) / 2 * TW, top = (box[2] + box[3]) / 2 * TH - (lines.length * lh) / 2 + lh / 2;
-    const sp = ctx.measureText(" ").width; let n = 0;
+    const sp = ctx.measureText(" ").width, lh = fs * 1.02, cx = ((box[0] + box[1]) / 2) * TW;
+    const top = ((box[2] + box[3]) / 2) * TH - (lines.length * lh) / 2 + lh / 2, placed = [];
     lines.forEach((ln, li) => {
-      const lw = ln.reduce((a, wd) => a + ctx.measureText(wd).width, 0) + sp * (ln.length - 1);
-      let x = cx - lw / 2;
-      for (const wd of ln) {
-        const k = n++, part = reveal - k; // 0..1 inside the word = a held note lighting up letter by letter
-        ctx.globalAlpha = part >= 1 ? 1 : 0.16; ctx.fillText(wd, x, top + li * lh);
-        if (part > 0 && part < 1) { ctx.globalAlpha = 1; ctx.fillText([...wd].slice(0, Math.max(1, Math.ceil(part * [...wd].length))).join(""), x, top + li * lh); }
-        x += ctx.measureText(wd).width + sp;
-      }
+      let x = cx - (ln.reduce((a, w) => a + w.ww, 0) + sp * (ln.length - 1)) / 2;
+      for (const w of ln) { placed.push({ ...w, x, y: top + li * lh }); x += w.ww + sp; }
+    });
+    return { font: "800 " + fs + "px " + font, placed };
+  };
+  const paintWords = (reveal) => {
+    ctx.clearRect(0, 0, TW, TH); ctx.fillStyle = "#fff"; ctx.textBaseline = "middle"; ctx.textAlign = "left"; ctx.font = layout.font;
+    layout.placed.forEach(({ wd, x, y }, k) => {
+      const part = reveal - k; // 0..1 inside a word: a held note or a syllable, lit letter by letter
+      ctx.globalAlpha = part >= 1 ? 1 : 0.16; ctx.fillText(wd, x, y);
+      if (part > 0 && part < 1) { const ch = [...wd]; ctx.globalAlpha = 1; ctx.fillText(ch.slice(0, Math.max(1, Math.ceil(part * ch.length))).join(""), x, y); }
     });
     ctx.globalAlpha = 1;
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, tc);
   };
-  const drawText = (src, step, per, font, shift) => {
-    const L = src.length; tc.width = TW; tc.height = TH; ctx.clearRect(0, 0, TW, TH); ctx.fillStyle = "#ffffff";
-    // 16:9 keeps the scene's own size (TH / 3.6); a taller screen caps it so a row of letters still fits
-    const fs = Math.min(TH / 3.6, (TW * 1.05) / (per * 0.8 + 0.2)), rows = Math.ceil(TH / (fs * 0.98)) + 1; ctx.font = "800 " + fs + "px " + font; ctx.textBaseline = "alphabetic"; ctx.textAlign = "center";
-    const adv = fs * 0.8, x0 = (TW * 1.05 - per * adv) * (1 - shift) + ((TW - per * adv) / 2) * shift;
-    for (let line = 0; line < rows; line++) for (let c = 0; c < per; c++) ctx.fillText(src[(step + line * per + c) % L], x0 + (c + 0.5) * adv, -fs * 0.12 + (line + 0.82) * fs * 0.98);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, tc);
+
+  // ---------- background video: uploaded only when it shows a new frame ----------
+  let vNew = true, vWatched = null;
+  const watchVideo = (v) => {
+    if (v === vWatched) return;
+    vWatched = v; vNew = true;
+    if (v && v.requestVideoFrameCallback) { const on = () => { if (vWatched !== v) return; vNew = true; v.requestVideoFrameCallback(on); }; v.requestVideoFrameCallback(on); }
   };
 
-  const FPS = 30, DUR = 240;
-  let frame = 0, last = performance.now(), acc = 0, raf = 0;
-  const draw = () => {
+  const draw = (now = performance.now()) => {
     const W = canvas.width, H = canvas.height, minDim = Math.min(W, H);
-    const th = Math.max(1, Math.round((TW * H) / W)); if (th !== TH) { TH = th; texKey = ""; }
-    const cycles = Math.max(1, Math.round(P.cycles)), per = Math.max(1, Math.round(P.perLine));
-    let t = ((frame / DUR) * cycles) % 1, src = String(P.text || " ").toUpperCase() + " ", L = src.length;
-    let step = Math.floor(t * L) % L, stepT = t * L - Math.floor(t * L);
-    // song clock: { beats, text, step } -> letters advance and pulse on the beat, the haze loops every 16 beats
-    const c = P.clock && P.clock();
-    if (c) { t = (c.beats / 16) % 1; src = String(c.text || " ").toUpperCase() + " "; L = src.length; step = ((c.step % L) + L) % L; stepT = c.beats - Math.floor(c.beats); }
-    const shift = Math.round(P.shift * 100) / 100;
+    const th = Math.max(1, Math.round((TW * H) / W)); if (th !== TH) { TH = th; tc.width = TW; tc.height = TH; layoutKey = ""; }
     const font = P.fontFamily + ", system-ui, sans-serif";
+    const c = P.clock?.();
     if (c && c.box) {
-      const box = c.box.map((v) => Math.round(v * 200) / 200), key = "L|" + src + "|" + Math.round(c.reveal * 40) / 40 + "|" + box + "|" + font + "|" + TH;
-      if (key !== texKey) { texKey = key; drawLyric(src.trim(), c.reveal, box, font); }
-    } else {
-      const key = src + "|" + step + "|" + per + "|" + font + "|" + TH + "|" + shift;
-      if (key !== texKey) { texKey = key; drawText(src, step, per, font, shift); }
+      const box = c.box.map((v) => Math.round(v * 200) / 200), text = String(c.text || "").toUpperCase().trim();
+      const lk = text + "|" + box + "|" + font + "|" + TH;
+      if (lk !== layoutKey) { layoutKey = lk; texKey = ""; layout = measure(text, box, font); }
+      const key = lk + "|" + Math.round(c.reveal * 40) / 40;
+      if (key !== texKey) { texKey = key; paintWords(c.reveal); }
     }
+    // without a song the haze just loops slowly
+    const t = c ? (c.beats / 16) % 1 : (now / 12000) % 1, beatT = c ? c.beats - Math.floor(c.beats) : 0;
     gl.viewport(0, 0, W, H);
     gl.uniform3f(uRes, W, H, W / H);
-    // the runtime passes the loop position (time: t, 0..1) as iTime.x, so the grain re-rolls 30 times a loop,
-    // in step with the letters; iTime.y is the same position as an angle for the looping haze
     gl.uniform2f(uTime, t, t * Math.PI * 2);
     // blur is measured against the screen height, so on tall screens shrink it with the letters
     const narrow = Math.min(1, W / H / (16 / 9));
-    const lyric = !!(c && c.box); // lyrics: sharper and less blur so the words read
-    gl.uniform4f(uFx, Math.exp(-stepT * 7) * (lyric ? 0.45 : 0.8), P.blur * narrow * (lyric ? 0.5 : 1), 1.5 * P.grain * (minDim / 1080), P.flow * (minDim / 1080));
-    gl.uniform4f(uView, P.size, P.shift, lyric ? 0.75 : 0, luma(P.backgroundColor) < luma(P.ink) ? 1 : 0);
+    // lyrics: a soft pulse on the beat, little blur so the words read
+    gl.uniform4f(uFx, Math.exp(-beatT * 7) * 0.45, P.blur * narrow * 0.5, 1.5 * P.grain * (minDim / 1080), P.flow * (minDim / 1080));
+    gl.uniform4f(uView, P.size, P.shift, 0.75, luma(P.backgroundColor) < luma(P.ink) ? 1 : 0);
     gl.uniform4fv(uBg, rgb(P.backgroundColor)); gl.uniform4fv(uInk, rgb(P.ink));
-    const v = P.video, mixV = v && v.readyState >= 2 && v.videoWidth ? (P.videoMix || 0) : 0;
-    if (mixV > 0.001) { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, vtex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, v); gl.activeTexture(gl.TEXTURE0); }
+    const v = P.video, mixV = v && v.readyState >= 2 && v.videoWidth ? P.videoMix || 0 : 0;
+    watchVideo(v);
+    if (mixV > 0.001 && (vNew || !v.requestVideoFrameCallback)) {
+      vNew = false;
+      gl.activeTexture(gl.TEXTURE1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, v); gl.activeTexture(gl.TEXTURE0);
+    }
     gl.uniform4f(uVid, mixV, v && v.videoHeight ? v.videoWidth / v.videoHeight : 16 / 9, c ? c.beats : 0, c ? 1 : 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
-  const loop = (now) => {
-    acc += Math.min(0.25, (now - last) / 1000); last = now;
-    const tick = 1 / (FPS * Math.max(0.05, P.speed));
-    while (acc >= tick) { acc -= tick; frame = (frame + 1) % DUR; }
-    draw(); raf = requestAnimationFrame(loop);
-  };
+
+  let raf = 0, last = performance.now();
+  const loop = (now) => { watchSpeed(now - last, now); last = now; draw(now); raf = requestAnimationFrame(loop); };
+  resize(); tc.width = TW; tc.height = TH;
   raf = requestAnimationFrame(loop);
-  return { set(next) { Object.assign(P, next); texKey = ""; draw(); }, tweak(next) { Object.assign(P, next); }, draw, stop: () => cancelAnimationFrame(raf), get params() { return { ...P }; } };
+  addEventListener("resize", () => { resize(); draw(); });
+  return { set(next) { Object.assign(P, next); }, draw, stop: () => cancelAnimationFrame(raf), get params() { return { ...P }; } };
 }

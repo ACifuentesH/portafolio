@@ -11,7 +11,6 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg,#1db954);font
 .songbtns{display:flex;gap:6px}.songbtns button{flex:1;font:600 10px/1 system-ui;letter-spacing:.06em;padding:8px 6px;border:1px solid #ddd;border-radius:8px;background:#f6f6f6;cursor:pointer}
 .panel label{display:grid;grid-template-columns:96px 1fr;align-items:center;gap:8px}
 .panel input{font:inherit;min-width:0}
-.panel input[name=text]{padding:6px 8px;border:1px solid #ddd;border-radius:8px}
 .panel input[type=color]{width:100%;height:28px;border:1px solid #ddd;border-radius:8px;padding:0;background:none}
 .credit{margin:2px 0 0;font-size:11px;color:#666}.credit a{color:inherit}
 
@@ -20,10 +19,11 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg,#1db954);font
    once a song starts it shrinks and slides left while the letters move towards the centre.
    phone: the column is docked at the bottom, on top of the letters */
 .side,.side *,.np,.np *{box-sizing:border-box}
-.side{position:fixed;z-index:2;left:max(4vw,24px);top:50%;width:min(400px,40vw);transform:translateY(-50%);transform-origin:0 50%;display:flex;flex-direction:column;gap:14px;font-family:Montserrat,system-ui,sans-serif;color:var(--ink);transition:transform 1s cubic-bezier(.2,.8,.2,1)}
+.side{position:fixed;z-index:2;left:max(4vw,24px);top:50%;width:min(400px,40vw);transform:translateY(-50%);transform-origin:0 50%;display:flex;flex-direction:column;gap:14px;font-family:Montserrat,system-ui,sans-serif;color:var(--ink)}
 .side.playing{transform:translate(-8%,-50%) scale(.8)}
-.k-panel{display:flex;flex-direction:column;gap:14px;border-radius:22px;transition:background .6s,padding .6s,box-shadow .6s,border-color .6s;border:1px solid transparent}
-.k-title{display:block;margin:0;width:100%;aspect-ratio:4.6;background:center/100% 100% no-repeat}
+.k-panel{display:flex;flex-direction:column;gap:14px;border-radius:22px;border:1px solid transparent}
+/* the stippled title is a mask over the accent colour: a new song recolours it instantly */
+.k-title{display:block;margin:0;width:100%;aspect-ratio:4.6;background:var(--accent);-webkit-mask:center/100% 100% no-repeat;mask:center/100% 100% no-repeat}
 .k-sub{margin:-4px 0 4px;font-weight:800;font-size:13px;letter-spacing:.32em;text-transform:uppercase}
 .k-list{list-style:none;margin:0;padding:6px;display:grid;gap:2px;background:#000;border-radius:16px;box-shadow:0 14px 36px rgba(0,0,0,.3);overflow:hidden}
 .k-row{width:100%;display:grid;grid-template-columns:24px 40px 1fr auto;align-items:center;gap:12px;padding:8px 10px;border:0;border-radius:11px;background:none;color:#fff;font:inherit;text-align:left;cursor:pointer;transition:background .2s}
@@ -83,17 +83,12 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg,#1db954);font
 .player-artist{margin:0;font-size:15px;color:#9a9aa2}
 .player-progress{width:100%;height:4px;border-radius:2px;background:#2a2a2a;cursor:pointer;position:relative}
 .player-progress::before{content:"";position:absolute;inset:-8px 0}
-.player-progress span{display:block;width:0;height:100%;border-radius:2px;background:#fff}
+.player-progress span{display:block;width:100%;height:100%;border-radius:2px;background:#fff;transform:scaleX(0);transform-origin:0 50%;will-change:transform}
 .player-times{width:100%;display:flex;justify-content:space-between;font-family:ui-monospace,monospace;font-size:11px;color:#8a8a93}
 .player-controls{display:flex;align-items:center;gap:30px;margin-top:4px}
 .player-controls button{display:flex;padding:0;border:0;background:none;color:#fff;cursor:pointer}
 .player-play{width:56px;height:56px;border-radius:50%;align-items:center;justify-content:center;background:#fff!important;color:#000!important}
 
-/* Spotify's own embed: invisible, it only plays the sound; shown once if the browser blocks autoplay */
-.sp-embed{position:fixed;right:16px;bottom:64px;z-index:20;width:300px;opacity:0;pointer-events:none;transition:opacity .25s}
-.sp-embed p{margin:0 0 6px;color:var(--ink);font:800 12px/1.2 Montserrat,system-ui}
-.sp-embed iframe{display:block;border-radius:12px}
-.sp-embed.reveal{opacity:1;pointer-events:auto}
 
 /* the player wears the same glass once karaoke starts */
 .np .player,.side .player{color:#fff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:linear-gradient(150deg,rgba(255,255,255,.18),rgba(255,255,255,.05) 60%),rgba(12,12,16,.42);-webkit-backdrop-filter:blur(22px) saturate(160%);backdrop-filter:blur(22px) saturate(160%);border-color:rgba(255,255,255,.22);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 24px 64px rgba(0,0,0,.35)}
@@ -113,5 +108,4 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg,#1db954);font
   .player{left:50%;top:auto;bottom:18px;transform:translateX(-50%)}
   .knob{top:14px;bottom:auto}
   .panel{top:56px;bottom:auto}
-  .sp-embed{left:50%;right:auto;transform:translateX(-50%);top:64px;bottom:auto}
 }
