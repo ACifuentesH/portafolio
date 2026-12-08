@@ -38,7 +38,10 @@ vec4 render(vec2 uv) {
     float sa = u.iResolution.z, va = u.vid.y;
     vec2 vu = sa > va ? vec2(uv.x, (uv.y - 0.5) * (va / sa) + 0.5) : vec2((uv.x - 0.5) * (sa / va) + 0.5, uv.y);
     vec3 vc = texture(iChannel1, vu).rgb;
-    float vl = smoothstep(0.3, 1.0, 1.0 - dot(vc, vec3(0.299, 0.587, 0.114)));
+    // dots go where the video is dark; on a dark background (view.w = 1) where it is bright instead,
+    // so a dark clip doesn't flood the screen with ink
+    float vy = dot(vc, vec3(0.299, 0.587, 0.114));
+    float vl = smoothstep(0.3, 1.0, mix(1.0 - vy, vy, u.view.w));
     lum = max(lum, vl * 0.72 * u.vid.x * (1.0 - clamp(halo * 2.2, 0.0, 1.0)));
   }
   // flowing grain: instead of re-rolling every step, the dot field drifts on a slow looping current
@@ -83,6 +86,8 @@ ${SCENE_GLSL}
 void main(){ outColor = render(gl_FragCoord.xy / u.iResolution.xy); }`;
 
 const rgb = (hex) => { const h = String(hex).replace("#", ""), f = h.length === 3 ? [...h].map((c) => c + c).join("") : h.slice(0, 6), n = parseInt(f, 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255, 1]; };
+
+const luma = (h) => { const n = parseInt(String(h).slice(1), 16); return (n >> 16 & 255) * 0.299 + (n >> 8 & 255) * 0.587 + (n & 255) * 0.114; };
 
 export function stippleFlow(canvas, params = {}) {
   const P = { ...DEFAULTS, ...params };
@@ -178,7 +183,7 @@ export function stippleFlow(canvas, params = {}) {
     const narrow = Math.min(1, W / H / (16 / 9));
     const lyric = !!(c && c.box); // lyrics: sharper and less blur so the words read
     gl.uniform4f(uFx, Math.exp(-stepT * 7) * (lyric ? 0.45 : 0.8), P.blur * narrow * (lyric ? 0.5 : 1), 1.5 * P.grain * (minDim / 1080), P.flow * (minDim / 1080));
-    gl.uniform4f(uView, P.size, P.shift, lyric ? 0.75 : 0, 0);
+    gl.uniform4f(uView, P.size, P.shift, lyric ? 0.75 : 0, luma(P.backgroundColor) < luma(P.ink) ? 1 : 0);
     gl.uniform4fv(uBg, rgb(P.backgroundColor)); gl.uniform4fv(uInk, rgb(P.ink));
     const v = P.video, mixV = v && v.readyState >= 2 && v.videoWidth ? (P.videoMix || 0) : 0;
     if (mixV > 0.001) { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, vtex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, v); gl.activeTexture(gl.TEXTURE0); }

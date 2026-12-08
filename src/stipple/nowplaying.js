@@ -118,10 +118,15 @@ export function karaoke({ sf, params, paint, demo }) {
   };
 
   // ---------- background video (per song, optional) ----------
-  const video = Object.assign(document.createElement("video"), { muted: true, loop: true, playsInline: true, preload: "auto", crossOrigin: "anonymous" });
-  video.setAttribute("playsinline", ""); video.setAttribute("muted", "");
+  // one <video> per song, all loading from the start, so switching songs swaps the picture at once
+  const videos = Object.fromEntries(SONGS.filter((s) => s.video).map((s) => {
+    const v = Object.assign(document.createElement("video"), { muted: true, loop: true, playsInline: true, preload: "auto", crossOrigin: "anonymous", src: s.video });
+    v.setAttribute("playsinline", ""); v.setAttribute("muted", "");
+    return [s.id, v];
+  }));
+  let video = null;
   let vmix = 0, vAnim = 0;
-  sf.tweak({ video, videoMix: 0 });
+  sf.tweak({ video: null, videoMix: 0 });
   const fadeVideo = (to) => {
     cancelAnimationFrame(vAnim);
     const from = vmix, t0 = performance.now();
@@ -129,10 +134,12 @@ export function karaoke({ sf, params, paint, demo }) {
     vAnim = requestAnimationFrame(step);
   };
   const setVideo = (song) => {
-    if (song.video) {
-      if (!video.src.endsWith(song.video)) { video.src = song.video; video.load(); }
-      video.play().catch(() => {}); fadeVideo(1);
-    } else { fadeVideo(0); setTimeout(() => { if (!SONGS[current]?.video) video.pause(); }, 950); }
+    const v = videos[song.id];
+    if (v) {
+      if (video && video !== v) video.pause();
+      video = v; v.currentTime = 0; v.play().catch(() => {});
+      sf.tweak({ video: v }); fadeVideo(1);
+    } else { fadeVideo(0); const old = video; setTimeout(() => { if (old && video === old && !videos[SONGS[current]?.id]) old.pause(); }, 950); }
   };
 
   // ---------- the scene follows the song ----------
@@ -251,7 +258,7 @@ export function karaoke({ sf, params, paint, demo }) {
   const onState = (t) => {
     if (t.index !== current) { current = t.index; onSong(current); syncTweaks(); }
     track = t; render();
-    if (SONGS[current]?.video) { if (t.playing && video.paused) video.play().catch(() => {}); else if (!t.playing && !video.paused) video.pause(); }
+    if (video && videos[SONGS[current]?.id] === video) { if (t.playing && video.paused) video.play().catch(() => {}); else if (!t.playing && !video.paused) video.pause(); }
   };
   // Spotify's preview clips, played directly and preloaded; the Spotify embed only if a clip can't load
   const viaEmbed = () => guest({ tracks: SONGS, onState });
@@ -260,8 +267,6 @@ export function karaoke({ sf, params, paint, demo }) {
     : viaEmbed();
   // lyrics and the background video are fetched up front too, so nothing waits when a song starts
   SONGS.forEach((s) => lyrics(s));
-  const firstVideo = SONGS.find((s) => s.video);
-  if (firstVideo) { video.src = firstVideo.video; video.load(); }
   const act = (what, arg) => {
     if (!track) return;
     if (what === "toggle") { const was = track.playing; track = { ...track, position: position(), at: performance.now(), playing: !was }; render(); ctl.toggle(was); }
