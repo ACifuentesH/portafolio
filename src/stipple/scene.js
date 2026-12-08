@@ -8,7 +8,13 @@ export const DEFAULTS = { flow: 1, speed: 0.8, backgroundColor: "#1db954", text:
 const SCENE_GLSL = `vec2 scr(vec2 uv) { vec2 p = (uv - 0.5) * vec2(u.iResolution.z, 1.0); return vec2(p.x, -p.y) / u.view.x; }
 vec4 render(vec2 uv) {
   vec2 px = uv * u.iResolution.xy;
-  float wave = 0.12 * sin(u.iTime.y + uv.y * 3.0);
+  // song mode (u.vid.w = 1): everything in the background runs on the beat (u.vid.z = beats played).
+  // ph: the wave/haze turn once a bar (4 beats); kick: a hit that fades right after each beat
+  bool onBeat = u.vid.w > 0.5;
+  float beats = u.vid.z;
+  float ph = onBeat ? beats * 1.5707963 : u.iTime.y;
+  float kick = onBeat ? exp(-fract(beats) * 5.0) : 0.0;
+  float wave = 0.12 * sin(ph + uv.y * 3.0) + kick * 0.06 * sin(uv.y * 8.0 + beats * 2.0);
   float focus = max(smoothstep(0.3, 0.85, uv.x + wave + u.view.y * 0.22), u.view.z);
   float rad = (mix(0.055, 0.014, focus) + u.fx.x * 0.02) * u.fx.y;
   vec2 asp = vec2(1.0 / u.iResolution.z, 1.0);
@@ -24,9 +30,9 @@ vec4 render(vec2 uv) {
     halo += texture(iChannel0, uv + vec2(cos(an), sin(an)) * (rad * 2.5 + 0.035) * asp).a;
   }
   halo /= 8.0;
-  vec2 fl = vec2(cos(u.iTime.y), sin(u.iTime.y)) * 0.4;
+  vec2 fl = vec2(cos(ph), sin(ph)) * 0.4 + kick * vec2(0.08, -0.05);
   float haze = 0.5 + 0.5 * simplex2(uv * vec2(3.0, 2.0) + fl);
-  float lum = s * 0.9 + halo * 0.45 + haze * 0.14 * (1.0 - focus * 0.4) * (1.0 - u.vid.x * 0.7);
+  float lum = s * 0.9 + halo * 0.45 + (haze * 0.14 * (1.0 - focus * 0.4) + kick * 0.07) * (1.0 - u.vid.x * 0.7);
   // background video, drawn with the same dots (dark parts of the frame = ink), cleared around the words
   if (u.vid.x > 0.001) {
     float sa = u.iResolution.z, va = u.vid.y;
@@ -38,7 +44,10 @@ vec4 render(vec2 uv) {
   // flowing grain: instead of re-rolling every step, the dot field drifts on a slow looping current
   // and is gently warped by noise, so the stipple streams instead of flickering
   float cell = max(1.0, u.fx.z);
-  vec2 drift = vec2(cos(u.iTime.y), sin(u.iTime.y * 2.0) * 0.5) * 60.0 * u.fx.w;
+  // the dot field: a slow loop normally; with a song it steps forward on every beat (quick move, then holds)
+  float sb = floor(beats) + smoothstep(0.0, 0.3, fract(beats));
+  vec2 drift = onBeat ? vec2(sb * 7.0, sin(sb * 1.3) * 9.0) * u.fx.w + vec2(cos(ph), sin(ph * 2.0) * 0.5) * 40.0 * u.fx.w
+                      : vec2(cos(u.iTime.y), sin(u.iTime.y * 2.0) * 0.5) * 60.0 * u.fx.w;
   vec2 warp = vec2(simplex2(uv * 2.2 + fl), simplex2(uv * 2.2 - fl + 7.3)) * 14.0 * u.fx.w;
   float th = hash21(floor((px + drift + warp) / cell));
   float v = smoothstep(th - 0.1, th + 0.1, lum * 1.12);
@@ -168,7 +177,7 @@ export function stippleFlow(canvas, params = {}) {
     gl.uniform4fv(uBg, rgb(P.backgroundColor)); gl.uniform4fv(uInk, rgb(P.ink));
     const v = P.video, mixV = v && v.readyState >= 2 && v.videoWidth ? (P.videoMix || 0) : 0;
     if (mixV > 0.001) { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, vtex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, v); gl.activeTexture(gl.TEXTURE0); }
-    gl.uniform4f(uVid, mixV, v && v.videoHeight ? v.videoWidth / v.videoHeight : 16 / 9, 0, 0);
+    gl.uniform4f(uVid, mixV, v && v.videoHeight ? v.videoWidth / v.videoHeight : 16 / 9, c ? c.beats : 0, c ? 1 : 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
   const loop = (now) => {

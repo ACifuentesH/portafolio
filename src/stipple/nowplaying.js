@@ -30,19 +30,19 @@ export function karaoke({ sf, params, paint, demo }) {
   // ---------- per-song colour tweaks (saved in this browser; COPY JSON to bake them in) ----------
   const TKEY = "karaoke-colors-v1";
   const saved = (() => { try { return JSON.parse(localStorage.getItem(TKEY) || "{}"); } catch { return {}; } })();
-  const original = Object.fromEntries(SONGS.map((s) => [s.id, { bg: s.bg, ink: s.ink }]));
+  const original = Object.fromEntries(SONGS.map((s) => [s.id, { bg: s.bg, ink: s.ink, previewAt: s.previewAt }]));
   for (const s of SONGS) if (saved[s.id]) Object.assign(s, saved[s.id], { fixed: true });
-  const songBg = document.getElementById("songBg"), songInk = document.getElementById("songInk"), songName = document.getElementById("songName");
+  const songBg = document.getElementById("songBg"), songInk = document.getElementById("songInk"), songAt = document.getElementById("songAt"), songName = document.getElementById("songName");
   const syncTweaks = () => {
     const s = SONGS[current];
-    songBg.disabled = songInk.disabled = !s;
+    songBg.disabled = songInk.disabled = songAt.disabled = !s;
     if (!s) return;
-    songName.textContent = s.title; songBg.value = s.bg; songInk.value = s.ink;
+    songName.textContent = s.title; songBg.value = s.bg; songInk.value = s.ink; songAt.value = s.previewAt ?? 0;
   };
   const applySong = (bg, ink) => {
     const s = SONGS[current]; if (!s) return;
     Object.assign(s, { bg, ink, fixed: true });
-    saved[s.id] = { bg, ink }; try { localStorage.setItem(TKEY, JSON.stringify(saved)); } catch {}
+    saved[s.id] = { ...saved[s.id], bg, ink }; try { localStorage.setItem(TKEY, JSON.stringify(saved)); } catch {}
     cancelAnimationFrame(colorAnim);
     params.backgroundColor = bg; params.ink = ink; sf.tweak({ backgroundColor: bg, ink }); paint();
     clearTimeout(titleT); titleT = setTimeout(drawTitle, 120);
@@ -50,14 +50,20 @@ export function karaoke({ sf, params, paint, demo }) {
   let titleT = 0;
   songBg.addEventListener("input", () => applySong(songBg.value, songInk.value));
   songInk.addEventListener("input", () => applySong(songBg.value, songInk.value));
+  songAt.addEventListener("input", () => {
+    const s = SONGS[current]; if (!s || songAt.value === "") return;
+    s.previewAt = +songAt.value;
+    saved[s.id] = { ...saved[s.id], bg: s.bg, ink: s.ink, previewAt: s.previewAt };
+    try { localStorage.setItem(TKEY, JSON.stringify(saved)); } catch {}
+  });
   document.getElementById("copyColors").addEventListener("click", (e) => {
-    const out = Object.fromEntries(SONGS.map((s) => [s.title || s.id, { id: s.id, bg: s.bg, ink: s.ink }]));
+    const out = Object.fromEntries(SONGS.map((s) => [s.title || s.id, { id: s.id, bg: s.bg, ink: s.ink, previewAt: s.previewAt }]));
     navigator.clipboard?.writeText(JSON.stringify(out, null, 2)).then(() => { e.target.textContent = "COPIED ✓"; setTimeout(() => (e.target.textContent = "COPY JSON"), 1400); });
   });
   document.getElementById("resetColors").addEventListener("click", () => {
     const s = SONGS[current]; if (!s) return;
     delete saved[s.id]; try { localStorage.setItem(TKEY, JSON.stringify(saved)); } catch {}
-    const o = original[s.id]; applySong(o.bg, o.ink); delete saved[s.id]; try { localStorage.setItem(TKEY, JSON.stringify(saved)); } catch {}
+    const o = original[s.id]; s.previewAt = o.previewAt; applySong(o.bg, o.ink); delete saved[s.id]; try { localStorage.setItem(TKEY, JSON.stringify(saved)); } catch {}
     syncTweaks();
   });
 
@@ -258,7 +264,8 @@ export function karaoke({ sf, params, paint, demo }) {
 // ?demo: a fake player so the whole flow can be seen without Spotify
 function demoPlayer(onState) {
   let i = 0, pos = 0, playing = false, at = 0, timer = 0;
-  const emit = () => onState({ index: i, song: SONGS[i], title: SONGS[i].title, artist: SONGS[i].artist, playing, position: pos, duration: 200000, at, art: "" });
+  const len = new URLSearchParams(location.search).get("demo") === "preview" ? 16000 : 200000; // ?demo=preview acts like Spotify's short preview
+  const emit = () => onState({ index: i, song: SONGS[i], title: SONGS[i].title, artist: SONGS[i].artist, playing, position: pos, duration: len, at, art: "" });
   const run = () => { clearInterval(timer); timer = setInterval(() => { if (playing) { pos += 1000; at = performance.now(); emit(); } }, 1000); };
   return {
     playAt: (n) => { i = (n + SONGS.length) % SONGS.length; pos = 0; playing = true; at = performance.now(); emit(); run(); },

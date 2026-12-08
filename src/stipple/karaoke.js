@@ -4,13 +4,15 @@
 // id = the part after open.spotify.com/track/ · bpm by hand (Spotify no longer shares it with new apps)
 // bg/ink = fallback colours if the cover can't be read
 export const SONGS = [
-  // names/artists/durations from Spotify; bpm measured from each preview; colours picked from each cover
-  { id: "15U5RHzuLMPNFThQqfKL0U", title: "COLMILLO", artist: "Tainy, J Balvin, Young Miko, Jowell & Randy", lyricsArtist: "Tainy", dur: 265999, bpm: 118, bg: "#f2b8c6", ink: "#14181b", fixed: true },
-  { id: "5MffAkbuTPBqRdPuPzaEb5", title: "Prom", artist: "SZA", dur: 196120, bpm: 123, bg: "#6f9440", ink: "#f8f6fa", fixed: true },
-  { id: "4TBHfv2isYco3fNKjQ8oSI", title: "NAN CHUN", artist: "SE SO NEON", dur: 229493, bpm: 96, bg: "#f2c230", ink: "#3b2a14", fixed: true },
-  { id: "0Tz4SUJBcaw7F90HfZXmyy", title: "brand new chanel$", artist: "Slayyyter", dur: 238505, bpm: 123, bg: "#0b0d1a", ink: "#22e3f0", fixed: true },
+  // bpm: published figures (Beatport / SongBPM / Hooktheory); NAN CHUN measured from the audio (none published).
+  // previewAt: where Spotify's public preview starts inside the full song (s), found by recognising
+  // the sung words in each preview and matching them to the synced lyrics.
+  { id: "15U5RHzuLMPNFThQqfKL0U", title: "COLMILLO", artist: "Tainy, J Balvin, Young Miko, Jowell & Randy", lyricsArtist: "Tainy", dur: 265999, bpm: 124, previewAt: 179.4, bg: "#f2b8c6", ink: "#14181b", fixed: true },
+  { id: "5MffAkbuTPBqRdPuPzaEb5", title: "Prom", artist: "SZA", dur: 196120, bpm: 120, previewAt: 60.9, bg: "#6f9440", ink: "#f8f6fa", fixed: true },
+  { id: "4TBHfv2isYco3fNKjQ8oSI", title: "NAN CHUN", artist: "SE SO NEON", dur: 229493, bpm: 96, previewAt: 148.0, bg: "#f2c230", ink: "#3b2a14", fixed: true },
+  { id: "0Tz4SUJBcaw7F90HfZXmyy", title: "brand new chanel$", artist: "Slayyyter", dur: 238505, bpm: 126, previewAt: 75.6, bg: "#0b0d1a", ink: "#22e3f0", fixed: true },
   // ballet pink (video) + the sky blue of the album cover
-  { id: "4LfCY65LvojKjWEnU7fNN4", title: "stupid song", artist: "Olivia Rodrigo", dur: 209680, bpm: 128, bg: "#f6c9d8", ink: "#5f93bf", fixed: true, video: "/stipple/video/stupid-song.mp4" },
+  { id: "4LfCY65LvojKjWEnU7fNN4", title: "stupid song", artist: "Olivia Rodrigo", dur: 209680, bpm: 128, previewAt: 49.75, bg: "#f6c9d8", ink: "#5f93bf", fixed: true, video: "/stipple/video/stupid-song.mp4" },
 ];
 
 // ---------- cover art (Spotify oEmbed) ----------
@@ -52,9 +54,12 @@ export const lyrics = (song) => lyricsCache[song.id] ??= !song.artist ? Promise.
 // full song + synced lyrics -> follows the real timing; 30 s preview (or plain lyrics) -> a new line every 8 beats
 export function lyricClock(song, lyr, posMs, durMs) {
   const bpm = song.bpm || 120; // 0 = not known yet
+  // playing Spotify's short preview (no Spotify login): shift to where that preview sits in the full song
+  const isPreview = song.dur && durMs && durMs < song.dur - 5000;
+  if (isPreview && song.previewAt != null) { posMs += song.previewAt * 1000; durMs = song.dur; }
   const beats = (posMs / 60000) * bpm;
   if (!lyr?.lines?.length) return { beats, text: song.title, step: 0, reveal: 99 };
-  const preview = !lyr.synced || durMs < 40000 || (lyr.duration && Math.abs(durMs - lyr.duration) > 8000);
+  const preview = !lyr.synced || durMs < 40000;
   const L = preview ? lyr.lines.filter((l) => l.text) : lyr.lines;
   if (!L.length) return { beats, text: song.title, step: 0, reveal: 99 };
   let i, start, end;
