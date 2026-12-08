@@ -3,7 +3,8 @@
 // letters, beat-synced motion, colours from the cover.
 import { animateView, spring } from "motion";
 import { guest } from "./guest.js";
-import { SONGS, cover, meta, lyrics, lyricClock, palette, mixHex, stippleTitle } from "./karaoke.js";
+import { previews } from "./previews.js";
+import { SONGS, cover, meta, lyrics, lyricClock, palette, mixHex, lighter, stippleTitle } from "./karaoke.js";
 
 const playIcon = (s) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>`;
 const pauseIcon = (s) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg>`;
@@ -45,7 +46,7 @@ export function karaoke({ sf, params, paint, demo }) {
     saved[s.id] = { ...saved[s.id], bg, ink }; try { localStorage.setItem(TKEY, JSON.stringify(saved)); } catch {}
     cancelAnimationFrame(colorAnim);
     params.backgroundColor = bg; params.ink = ink; sf.tweak({ backgroundColor: bg, ink }); paint();
-    clearTimeout(titleT); titleT = setTimeout(drawTitle, 120);
+    clearTimeout(titleT); titleT = setTimeout(() => drawTitle(lighter(bg, ink)), 120);
   };
   let titleT = 0;
   songBg.addEventListener("input", () => applySong(songBg.value, songInk.value));
@@ -68,10 +69,14 @@ export function karaoke({ sf, params, paint, demo }) {
   });
 
   // ---------- title ----------
-  const titleInk = () => (started ? getComputedStyle(root).getPropertyValue("--accent").trim() || params.ink : params.ink);
-  const drawTitle = () => { titleCv.style.backgroundImage = `url("${stippleTitle(titleCv, "KARAOKE", titleInk())}")`; };
+  // before a song: the page ink; once playing: the song's accent, set the moment the song changes
+  let titleColor = null;
+  const drawTitle = (color = titleColor) => {
+    titleColor = color;
+    titleCv.style.backgroundImage = `url("${stippleTitle(titleCv, "KARAOKE", started && color ? color : params.ink)}")`;
+  };
   drawTitle();
-  addEventListener("resize", drawTitle);
+  addEventListener("resize", () => drawTitle());
 
   // ---------- playlist ----------
   list.innerHTML = SONGS.map((s, i) => `
@@ -96,10 +101,10 @@ export function karaoke({ sf, params, paint, demo }) {
     cancelAnimationFrame(colorAnim);
     const from = { bg: params.backgroundColor, ink: params.ink }, t0 = performance.now();
     const step = (now) => {
-      const k = ease(Math.min(1, (now - t0) / 1200));
+      const k = ease(Math.min(1, (now - t0) / 700));
       params.backgroundColor = mixHex(from.bg, to.bg, k); params.ink = mixHex(from.ink, to.ink, k);
       sf.tweak({ backgroundColor: params.backgroundColor, ink: params.ink }); paint();
-      if (k < 1) colorAnim = requestAnimationFrame(step); else drawTitle();
+      if (k < 1) colorAnim = requestAnimationFrame(step);
     };
     colorAnim = requestAnimationFrame(step);
   };
@@ -130,7 +135,7 @@ export function karaoke({ sf, params, paint, demo }) {
   };
 
   // ---------- the scene follows the song ----------
-  const position = () => track ? track.position + (track.playing ? performance.now() - track.at : 0) : 0;
+  const position = () => !track ? 0 : ctl.time ? ctl.time() : Math.min(track.duration, track.position + (track.playing ? performance.now() - track.at : 0));
   // where the words go: the free part of the screen next to (desktop) or above (phone) the column
   const lyricBox = () => {
     const r = side.getBoundingClientRect(), W = innerWidth, H = innerHeight;
@@ -143,8 +148,9 @@ export function karaoke({ sf, params, paint, demo }) {
     lyr = null; setVideo(song);
     lyrics(song).then((l) => { if (current === i) lyr = l; });
     const fallback = { bg: song.bg, ink: song.ink };
-    const pal = song.fixed ? fallback : await palette(await cover(song.id), fallback);
-    if (current === i) glide(pal);
+    if (song.fixed) { drawTitle(lighter(song.bg, song.ink)); return glide(fallback); }
+    const pal = await palette(await cover(song.id), fallback);
+    if (current === i) { drawTitle(lighter(pal.bg, pal.ink)); glide(pal); }
   };
 
   // ---------- card + player ----------
@@ -242,14 +248,23 @@ export function karaoke({ sf, params, paint, demo }) {
     track = t; render();
     if (SONGS[current]?.video) { if (t.playing && video.paused) video.play().catch(() => {}); else if (!t.playing && !video.paused) video.pause(); }
   };
-  const ctl = demo ? demoPlayer(onState) : guest({ tracks: SONGS, onState });
+  // Spotify's preview clips, played directly and preloaded; the Spotify embed only if a clip can't load
+  const viaEmbed = () => guest({ tracks: SONGS, onState });
+  let ctl = demo ? demoPlayer(onState)
+    : SONGS.every((s) => s.preview) ? previews({ tracks: SONGS, onState, onError: (i) => { console.info("[karaoke] preview failed, using the Spotify embed"); ctl.stop(); ctl = viaEmbed(); ctl.playAt(i); } })
+    : viaEmbed();
+  // lyrics and the background video are fetched up front too, so nothing waits when a song starts
+  SONGS.forEach((s) => lyrics(s));
+  const firstVideo = SONGS.find((s) => s.video);
+  if (firstVideo) { video.src = firstVideo.video; video.load(); }
   const act = (what, arg) => {
     if (!track) return;
     if (what === "toggle") { const was = track.playing; track = { ...track, position: position(), at: performance.now(), playing: !was }; render(); ctl.toggle(was); }
     else ctl[what](arg);
   };
   const choose = (i) => {
-    if (!started) { started = true; side.classList.add("playing"); slide(0.6); drawTitle(); layout(); }
+    if (!started) { started = true; side.classList.add("playing"); slide(0.6); layout(); }
+    drawTitle(lighter(SONGS[i].bg, SONGS[i].ink)); // the title takes the new song's colour right away
     if (i === current && track) return act("toggle");
     ctl.playAt(i);
   };

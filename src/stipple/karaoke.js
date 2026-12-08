@@ -5,16 +5,17 @@
 // bg/ink = fallback colours if the cover can't be read
 export const SONGS = [
   // bpm: published figures (Beatport / SongBPM / Hooktheory); NAN CHUN measured from the audio (none published).
+  // preview / previewLen: Spotify's public preview clip (from the track's embed page) and its length (s).
   // previewAt: where Spotify's public preview starts inside the full song (s), found by recognising
   // the sung words in each preview and matching them to the synced lyrics.
-  { id: "15U5RHzuLMPNFThQqfKL0U", title: "COLMILLO", artist: "Tainy, J Balvin, Young Miko, Jowell & Randy", lyricsArtist: "Tainy", dur: 265999, bpm: 124, previewAt: 180.25, bg: "#202932", ink: "#b88f8a", fixed: true },
-  { id: "5MffAkbuTPBqRdPuPzaEb5", title: "Prom", artist: "SZA", dur: 196120, bpm: 120, previewAt: 61, bg: "#1a3932", ink: "#dee4c7", fixed: true },
-  { id: "4TBHfv2isYco3fNKjQ8oSI", title: "NAN CHUN", artist: "SE SO NEON", dur: 229493, bpm: 96, previewAt: 148.0, bg: "#f2c230", ink: "#3b2a14", fixed: true },
-  { id: "0Tz4SUJBcaw7F90HfZXmyy", title: "brand new chanel$", artist: "Slayyyter", dur: 238505, bpm: 126, previewAt: 75, bg: "#13060a", ink: "#22e3f0", fixed: true,
+  { id: "15U5RHzuLMPNFThQqfKL0U", preview: "https://p.scdn.co/mp3-preview/f32b24e20ddbcf9b76038af4c3f0cfa4bde8e3b2", previewLen: 11.03, title: "COLMILLO", artist: "Tainy, J Balvin, Young Miko, Jowell & Randy", lyricsArtist: "Tainy", dur: 265999, bpm: 124, previewAt: 180.25, bg: "#202932", ink: "#b88f8a", fixed: true },
+  { id: "5MffAkbuTPBqRdPuPzaEb5", preview: "https://p.scdn.co/mp3-preview/5f45394b3ee53d52e2ff815632ccb3c320de5c5e", previewLen: 16.0, title: "Prom", artist: "SZA", dur: 196120, bpm: 120, previewAt: 61, bg: "#1a3932", ink: "#dee4c7", fixed: true },
+  { id: "4TBHfv2isYco3fNKjQ8oSI", preview: "https://p.scdn.co/mp3-preview/8e149ba8817e74dd7994e0678d013c664f24485c", previewLen: 29.71, title: "NAN CHUN", artist: "SE SO NEON", dur: 229493, bpm: 96, previewAt: 148.0, bg: "#f2c230", ink: "#3b2a14", fixed: true },
+  { id: "0Tz4SUJBcaw7F90HfZXmyy", preview: "https://p.scdn.co/mp3-preview/e6c24d87251ec2bac1afaace79ca5d7cfd7d1050", previewLen: 15.19, title: "brand new chanel$", artist: "Slayyyter", dur: 238505, bpm: 126, previewAt: 75, bg: "#13060a", ink: "#22e3f0", fixed: true,
     // held notes: the word is drawn stretched (IIIIIII'M) and its letters light up across the note
     holds: [{ line: "I'M HOLDING", word: 0, dur: 2.4, stretch: 7 }, { line: "I WONDER IF YOU", word: 3, dur: 1.5, stretch: 2, letter: "O" }] },
   // ballet pink (video) + the sky blue of the album cover
-  { id: "4LfCY65LvojKjWEnU7fNN4", title: "stupid song", artist: "Olivia Rodrigo", dur: 209680, bpm: 128, previewAt: 49.75, bg: "#f6c9d8", ink: "#5f93bf", fixed: true, video: "/stipple/video/stupid-song.mp4" },
+  { id: "4LfCY65LvojKjWEnU7fNN4", preview: "https://p.scdn.co/mp3-preview/894b272aa0422aeebe856825b55e5c736a9bc5ee", previewLen: 15.01, title: "stupid song", artist: "Olivia Rodrigo", dur: 209680, bpm: 128, previewAt: 49.75, bg: "#f6c9d8", ink: "#5f93bf", fixed: true, video: "/stipple/video/stupid-song.mp4" },
 ];
 
 // ---------- cover art (Spotify oEmbed) ----------
@@ -120,6 +121,8 @@ function stretchWord(w, k, letter) {
 const lum = ([r, g, b]) => { const f = (c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
 const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
 const hex = (c) => "#" + c.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("");
+// the lighter of two colours: the accent that reads on the black playlist
+export const lighter = (a, b) => (lum(hexRgb(a)) >= lum(hexRgb(b)) ? a : b);
 export const hexRgb = (h) => { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
 export const mixHex = (a, b, k) => { const x = hexRgb(a), y = hexRgb(b); return hex(x.map((v, i) => v + (y[i] - v) * k)); };
 

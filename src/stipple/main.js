@@ -1,5 +1,6 @@
 import { stippleFlow, DEFAULTS } from "./scene.js";
 import { karaoke } from "./nowplaying.js";
+import { lighter } from "./karaoke.js";
 
 // values can also come from the URL: /stipple/?text=hola&bg=%23ff0000&ink=%23ffffff
 const q = new URLSearchParams(location.search);
@@ -14,12 +15,11 @@ const fit = () => { // render at the size it is shown (capped), like the player'
   const k = Math.min(dpr, 2200 / Math.max(r.width, r.height)); // cap the pixel count on big screens
   canvas.width = Math.round(r.width * k); canvas.height = Math.round(r.height * k);
 };
-const light = (h) => { const n = parseInt(h.slice(1), 16); return (n >> 16 & 255) * 0.299 + (n >> 8 & 255) * 0.587 + (n & 255) * 0.114; };
 const paint = () => {
   const r = document.documentElement.style;
   r.setProperty("--bg", params.backgroundColor); r.setProperty("--ink", params.ink);
   // accent on the black playlist: whichever song colour reads better on black
-  r.setProperty("--accent", light(params.backgroundColor) >= light(params.ink) ? params.backgroundColor : params.ink);
+  r.setProperty("--accent", lighter(params.backgroundColor, params.ink));
 };
 fit(); paint();
 
